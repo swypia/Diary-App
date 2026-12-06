@@ -1,3 +1,7 @@
+import { Filesystem, Directory } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
+import { Capacitor } from '@capacitor/core';
+
 /* Diary: the whole app UI. Everything is saved on the device with localStorage. */
 (function () {
   'use strict';
@@ -76,7 +80,7 @@
     cal: { y: now0.getFullYear(), m: now0.getMonth() },
     editor: null,
     pin: null,
-    enter: false // true for one render when a screen first opens, so the soft fade plays once
+    enter: false
   };
   state.settings.custom = Object.assign({}, DEFAULT_SETTINGS.custom, state.settings.custom);
   delete state.settings.username;
@@ -260,7 +264,7 @@
       listRow('general', 'user', 'General', 'Profile and passcode') +
       listRow('personal', 'palette', 'Personalisation', 'Theme, colors and font') +
       listRow('backup', 'calendar', 'Backup & restore', 'Save or restore your diary') +
-      listRow('about', 'info', 'About', 'About Diary') + '</div>'; 
+      listRow('about', 'info', 'About', 'About Diary') + '</div>';
   }
 
   function subHeader(title) {
@@ -273,7 +277,6 @@
     return '<div class="screen">' + subHeader('General') +
       '<div class="group"><h3 class="section-title">Profile</h3><div class="card">' +
       '<label class="field"><span>Name</span><input class="input" data-input="name" maxlength="30" value="' + esc(s.name) + '" autocomplete="off"></label>' +
-      
       '</div></div>' +
       '<div class="group"><h3 class="section-title">Privacy</h3>' +
       '<div class="list-row" style="cursor:default"><span class="grow"><b>Passcode lock</b><small>Ask for a 4-digit code when Diary opens</small></span>' +
@@ -314,7 +317,7 @@
 
   function settingsBackup() {
     return '<div class="screen">' + subHeader('Backup & restore') +
-      '<div class="group"><p class="note">Create a backup file, then choose where to save it. On Android, use the share sheet and select Save to Files, Downloads, or another storage app. Diary does not upload backups.</p>' +
+      '<div class="group"><p class="note">Create a backup file, then choose where to save it. On Android, use the share sheet and select a destination app. Diary does not upload backups.</p>' +
       '<div class="card"><button class="btn block" data-action="backup-export">Create backup</button>' +
       '<button class="btn ghost block" data-action="backup-import" style="margin-top:10px">Restore backup</button>' +
       '<input id="backup-file" type="file" accept=".diarybackup,.json,application/json" hidden>' +
@@ -392,7 +395,7 @@
     if (!s.name) {
       html = onboarding();
     } else if (state.pin && state.pin.mode === 'unlock') {
-      html = ''; // while locked, nothing from the diary is drawn
+      html = '';
     } else {
       html = state.view === 'calendar' ? calendarView() : state.view === 'settings' ? settingsView() : homeView();
       html += tabBar();
@@ -491,26 +494,57 @@
       }
     };
   }
+
   async function exportBackup() {
     const payload = backupPayload();
     const filename = 'Diary-backup-' + L.dateKey(new Date()) + '.diarybackup';
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const json = JSON.stringify(payload, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
 
-    // On supported Android/WebView versions, open the system share sheet so
-    // the user explicitly chooses where the backup file is saved.
+    // Native Android: write the backup to the app cache and share its file URI.
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const result = await Filesystem.writeFile({
+          path: filename,
+          data: json,
+          directory: Directory.Cache,
+          encoding: 'utf8'
+        });
+
+        await Share.share({
+          title: 'Save Diary backup',
+          text: 'Choose an app or destination to save your Diary backup.',
+          files: [result.uri],
+          dialogTitle: 'Save Diary backup'
+        });
+        return;
+      } catch (error) {
+        console.error('Native backup export failed:', error);
+        toast('Could not open the backup share menu. Please try again.');
+        return;
+      }
+    }
+
+    // Browser fallback: use file sharing when supported.
     try {
       const file = new File([blob], filename, { type: 'application/json' });
-      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ title: 'Save Diary backup', text: 'Choose where to save your Diary backup.', files: [file] });
-        toast('Choose a destination in the share menu to save your backup.');
+      if (
+        navigator.share &&
+        navigator.canShare &&
+        navigator.canShare({ files: [file] })
+      ) {
+        await navigator.share({
+          title: 'Save Diary backup',
+          text: 'Choose where to save your Diary backup.',
+          files: [file]
+        });
         return;
       }
     } catch (error) {
-      // If sharing was canceled, do not silently trigger a second download.
       if (error && error.name === 'AbortError') return;
     }
 
-    // Browser fallback: the file is sent to the browser's normal download flow.
+    // Last-resort browser download.
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -518,9 +552,14 @@
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-    toast('Backup download started. Check your browser Downloads or download notification.');
+
+    setTimeout(function () {
+      URL.revokeObjectURL(url);
+    }, 1000);
+
+    toast('Download requested. If it does not appear, try opening Diary in your browser.');
   }
+
   function validBackup(payload) {
     if (!payload || payload.format !== 'diary-backup' || payload.version !== 1 || !payload.data) return false;
     const d = payload.data;
@@ -536,13 +575,13 @@
       return true;
     } catch (e) { return false; }
   }
+
   async function importBackup(file) {
     if (!file) return;
     try {
       const payload = JSON.parse(await file.text());
       if (!validBackup(payload)) { toast('That backup file is not valid'); return; }
       if (!window.confirm('Restore this backup? Your current diary entries and settings will be replaced. This cannot be undone.')) return;
-      // Validate everything before writing, then replace the three app records.
       localStorage.setItem(KEYS.settings, payload.data.settings);
       localStorage.setItem(KEYS.entries, payload.data.entries);
       if (payload.data.pin) localStorage.setItem(KEYS.pin, payload.data.pin);
@@ -593,7 +632,7 @@
     'set-theme': function (t) { state.settings.theme = t.dataset.theme; saveSettings(); applyTheme(); render(); },
     'set-font': function (t) { state.settings.font = t.dataset.font; saveSettings(); applyTheme(); render(); },
     'toggle-pin': function (t, ev) {
-      ev.preventDefault(); // the switch only flips once the passcode steps succeed
+      ev.preventDefault();
       openPin(state.settings.pinEnabled ? 'disable' : 'set');
     },
     'change-pin': function () { openPin('verify-change'); },
