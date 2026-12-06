@@ -1,0 +1,60 @@
+// Run with: node tests/logic.test.js
+const assert = require('assert');
+const L = require('../www/js/logic.js');
+
+// greeting follows the time of day
+assert.strictEqual(L.greetingFor(4).key, 'night');
+assert.strictEqual(L.greetingFor(5).key, 'morning');
+assert.strictEqual(L.greetingFor(11).key, 'morning');
+assert.strictEqual(L.greetingFor(12).key, 'afternoon');
+assert.strictEqual(L.greetingFor(16).key, 'afternoon');
+assert.strictEqual(L.greetingFor(17).key, 'evening');
+assert.strictEqual(L.greetingFor(20).key, 'evening');
+assert.strictEqual(L.greetingFor(21).key, 'night');
+assert.strictEqual(L.greetingFor(0).text, 'Good night');
+
+// date keys use local time and zero padding
+assert.strictEqual(L.dateKey(new Date(2026, 0, 5)), '2026-01-05');
+assert.strictEqual(L.dateKey(L.parseKey('2026-12-06')), '2026-12-06');
+
+// calendar: December 2026 starts on a Tuesday and has 31 days
+const dec = L.monthGrid(2026, 11);
+assert.strictEqual(dec.length % 7, 0);
+assert.strictEqual(dec.findIndex(c => c && c.day === 1), 2);
+assert.strictEqual(dec.filter(Boolean).length, 31);
+assert.strictEqual(dec.filter(Boolean).pop().key, '2026-12-31');
+// February 2028 is a leap month
+assert.strictEqual(L.monthGrid(2028, 1).filter(Boolean).length, 29);
+
+// streaks
+const today = new Date(2026, 11, 6);
+const entries = {
+  '2026-12-06': { mood: 'happy', text: '' },
+  '2026-12-05': { mood: '', text: 'hi' },
+  '2026-12-04': { mood: 'calm', text: '' },
+  '2026-12-02': { mood: 'calm', text: '' }
+};
+assert.strictEqual(L.streak(entries, today), 3);
+delete entries['2026-12-06'];
+assert.strictEqual(L.streak(entries, today), 2); // today still empty: counts back from yesterday
+assert.strictEqual(L.streak({}, today), 0);
+assert.strictEqual(L.streak({ '2026-12-06': { mood: '', text: '   ' } }, today), 0);
+
+// colors
+assert.strictEqual(L.mix('#000000', '#ffffff', 0.5), '#808080');
+assert.strictEqual(L.readableText('#FFF5F8'), '#4A3B52');
+assert.strictEqual(L.readableText('#1E2733'), '#F5ECFA');
+const pal = L.customPalette('#FFF5F8', '#FFFFFF', '#FF8FB1');
+['bg', 'surface', 'text', 'muted', 'accent', 'accentSoft', 'border', 'onAccent'].forEach(k =>
+  assert.match(pal[k], /^#[0-9a-f]{6}$/i, k));
+
+// passcode hashing: same input matches, different salt or pin does not
+(async () => {
+  const salt = L.newSalt();
+  assert.strictEqual(salt.length, 32);
+  const a = await L.hashPin('1234', salt);
+  assert.strictEqual(a, await L.hashPin('1234', salt));
+  assert.notStrictEqual(a, await L.hashPin('1235', salt));
+  assert.notStrictEqual(a, await L.hashPin('1234', L.newSalt()));
+  console.log('All logic tests passed');
+})().catch(e => { console.error(e); process.exit(1); });

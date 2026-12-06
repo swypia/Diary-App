@@ -1,0 +1,136 @@
+/* Diary: small pure helpers (dates, greetings, colors, passcode hashing).
+   Kept separate from the UI so they can be tested with plain Node: `node tests/logic.test.js` */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.DiaryLogic = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+
+  // "2026-12-06" in the device's local time (not UTC, so late-night entries land on the right day)
+  function dateKey(d) {
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  function parseKey(key) {
+    var p = key.split('-').map(Number);
+    return new Date(p[0], p[1] - 1, p[2]);
+  }
+
+  // Greeting changes with the time of day
+  function greetingFor(hour) {
+    if (hour >= 5 && hour < 12) return { key: 'morning', text: 'Good morning' };
+    if (hour >= 12 && hour < 17) return { key: 'afternoon', text: 'Good afternoon' };
+    if (hour >= 17 && hour < 21) return { key: 'evening', text: 'Good evening' };
+    return { key: 'night', text: 'Good night' };
+  }
+
+  // Cells for a month calendar, Sunday first. null = empty slot.
+  function monthGrid(year, month) {
+    var lead = new Date(year, month, 1).getDay();
+    var days = new Date(year, month + 1, 0).getDate();
+    var cells = [];
+    for (var i = 0; i < lead; i++) cells.push(null);
+    for (var d = 1; d <= days; d++) cells.push({ day: d, key: dateKey(new Date(year, month, d)) });
+    while (cells.length % 7 !== 0) cells.push(null);
+    return cells;
+  }
+
+  function hasEntry(entries, key) {
+    var e = entries[key];
+    return !!(e && (e.mood || (e.text || '').trim()));
+  }
+
+  // Consecutive days with an entry. If today is still empty, the streak counts back from yesterday.
+  function streak(entries, today) {
+    var d = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    if (!hasEntry(entries, dateKey(d))) d.setDate(d.getDate() - 1);
+    var n = 0;
+    while (hasEntry(entries, dateKey(d))) {
+      n++;
+      d.setDate(d.getDate() - 1);
+    }
+    return n;
+  }
+
+  // ---- colors ----
+  function hexToRgb(hex) {
+    var h = String(hex).replace('#', '');
+    if (h.length === 3) h = h.split('').map(function (c) { return c + c; }).join('');
+    var n = parseInt(h, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function rgbToHex(r, g, b) {
+    return '#' + [r, g, b].map(function (v) {
+      return Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+    }).join('');
+  }
+
+  // t = 0 gives a, t = 1 gives b
+  function mix(a, b, t) {
+    var A = hexToRgb(a), B = hexToRgb(b);
+    return rgbToHex(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t);
+  }
+
+  function luminance(hex) {
+    var c = hexToRgb(hex).map(function (v) {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+
+  // Dark text on light backgrounds, light text on dark ones
+  function readableText(bg) {
+    return luminance(bg) > 0.4 ? '#4A3B52' : '#F5ECFA';
+  }
+
+  // Builds the full set of color variables for the "Custom" theme from three picked colors
+  function customPalette(bg, card, accent) {
+    var text = readableText(bg);
+    return {
+      bg: bg,
+      surface: card,
+      text: text,
+      muted: mix(text, bg, 0.45),
+      accent: accent,
+      accentSoft: mix(accent, card, 0.75),
+      border: mix(text, bg, 0.88),
+      onAccent: readableText(accent) === '#4A3B52' ? '#4A3B52' : '#FFFFFF'
+    };
+  }
+
+  // ---- passcode ----
+  function toHex(bytes) {
+    return Array.prototype.map.call(bytes, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+
+  function newSalt() {
+    var a = new Uint8Array(16);
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(a);
+    else for (var i = 0; i < 16; i++) a[i] = Math.floor(Math.random() * 256);
+    return toHex(a);
+  }
+
+  // SHA-256 of salt + passcode (falls back to a simple hash where Web Crypto is unavailable)
+  function hashPin(pin, salt) {
+    var data = salt + ':' + pin;
+    if (typeof crypto !== 'undefined' && crypto.subtle) {
+      return crypto.subtle.digest('SHA-256', new TextEncoder().encode(data)).then(function (buf) {
+        return toHex(new Uint8Array(buf));
+      });
+    }
+    var h = 2166136261;
+    for (var i = 0; i < data.length; i++) {
+      h ^= data.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return Promise.resolve('f' + h.toString(16));
+  }
+
+  return {
+    dateKey: dateKey, parseKey: parseKey, greetingFor: greetingFor, monthGrid: monthGrid,
+    hasEntry: hasEntry, streak: streak, hexToRgb: hexToRgb, mix: mix, luminance: luminance,
+    readableText: readableText, customPalette: customPalette, newSalt: newSalt, hashPin: hashPin
+  };
+});
