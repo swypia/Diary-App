@@ -1,9 +1,7 @@
 name: Build APK
 
 # Builds an installable APK every time you push to main.
-#  - With your signing key saved as repo secrets (see README), it builds a signed RELEASE APK.
-#  - Without them, it falls back to a DEBUG APK so the build still works.
-# Download it from the run's "Artifacts" section: Actions tab -> latest run.
+# Download it from Actions -> latest run -> Artifacts.
 on:
   push:
     branches: [main]
@@ -17,6 +15,7 @@ jobs:
       KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
     steps:
       - uses: actions/checkout@v4
 
@@ -31,6 +30,9 @@ jobs:
 
       - name: Install dependencies
         run: npm install
+
+      - name: Bundle app JavaScript
+        run: npm run build
 
       - name: Check the app logic
         run: npm test
