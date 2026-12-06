@@ -49,7 +49,7 @@
   };
 
   const DEFAULT_SETTINGS = {
-    name: '', mode: 'system', theme: 'pink', font: 'soft', pinEnabled: false, privateMode: false, privateTutorialSeen: false, privateCode: null,
+    name: '', mode: 'system', theme: 'pink', font: 'soft', pinEnabled: false,
     custom: { bg: '#FFF4F8', card: '#FFFFFF', accent: '#FF8FB1' }
   };
 
@@ -80,8 +80,6 @@
   };
   state.settings.custom = Object.assign({}, DEFAULT_SETTINGS.custom, state.settings.custom);
   delete state.settings.username;
-  state.calcDisplay = '0'; state.calcFirst = null; state.calcOperator = null; state.calcReplace = false;
-  state.privateUnlocked = false; state.privateTutorialOpen = false; state.privateCodeOpen = false; state.privateTutorialStep = 0;
 
   // ---------- helpers ----------
   function esc(s) {
@@ -262,8 +260,7 @@
       listRow('general', 'user', 'General', 'Profile and passcode') +
       listRow('personal', 'palette', 'Personalisation', 'Theme, colors and font') +
       listRow('backup', 'calendar', 'Backup & restore', 'Save or restore your diary') +
-      listRow('private', 'settings', 'Full Private Mode', 'Calculator disguise and private code') +
-      listRow('about', 'info', 'About', 'About Diary') + (s.privateMode ? '<button class="btn ghost block" data-action="private-return">Return to calculator</button>' : '') + '</div>'; 
+      listRow('about', 'info', 'About', 'About Diary') + '</div>'; 
   }
 
   function subHeader(title) {
@@ -317,45 +314,11 @@
 
   function settingsBackup() {
     return '<div class="screen">' + subHeader('Backup & restore') +
-      '<div class="group"><p class="note">Save a copy of your diary on your device or another location you choose. Diary does not upload backups.</p>' +
+      '<div class="group"><p class="note">Create a backup file, then choose where to save it. On Android, use the share sheet and select Save to Files, Downloads, or another storage app. Diary does not upload backups.</p>' +
       '<div class="card"><button class="btn block" data-action="backup-export">Create backup</button>' +
       '<button class="btn ghost block" data-action="backup-import" style="margin-top:10px">Restore backup</button>' +
       '<input id="backup-file" type="file" accept=".diarybackup,.json,application/json" hidden>' +
       '</div><p class="note">A backup contains your diary entries, moods, settings, and passcode lock record. Keep the file somewhere private. Restoring replaces the current diary data after confirmation.</p></div></div>';
-  }
-
-  function settingsPrivate() {
-    const s = state.settings;
-    return '<div class="screen">' + subHeader('Full Private Mode') +
-      '<div class="group"><p class="note">Make Diary look like a regular calculator. This is an optional everyday privacy feature.</p>' +
-      '<div class="list-row" style="cursor:default"><span class="grow"><b>Full Private Mode</b><small>' + (s.privateMode ? 'Currently active' : 'Currently off') + '</small></span>' +
-      '<label class="switch"><input type="checkbox" data-action="private-toggle"' + (s.privateMode ? ' checked' : '') + ' aria-label="Full Private Mode"><span></span></label></div>' +
-      (s.privateCode ? '<button class="btn ghost block" data-action="private-change-code">Change private code</button>' : '') +
-      '<p class="note">The disguise changes the app screen, not the app identity shown in Android settings. Remember your private code.</p></div></div>';
-  }
-
-  function privateTutorialView() {
-    const steps = [
-      ['Full Private Mode', 'Diary can look like a regular calculator whenever you turn this mode on.'],
-      ['Use it normally', 'The calculator performs everyday calculations. Enter your private code and press = to open Diary.'],
-      ['Return anytime', 'From inside Diary, use Settings → Full Private Mode to return to calculator mode or turn it off.'],
-      ['Remember your code', 'If you forget your private code, use the recovery option on this screen. Keep your diary passcode separate if you use both.']
-    ];
-    const step = Math.min(state.privateTutorialStep || 0, steps.length - 1);
-    return '<div class="overlay" style="z-index:70"><div class="overlay-inner welcome"><div class="private-tutorial-mark">▦</div><h1>' + steps[step][0] + '</h1><p>' + steps[step][1] + '</p>' +
-      '<div class="tutorial-dots">' + steps.map((_, i) => '<i class="' + (i === step ? 'active' : '') + '"></i>').join('') + '</div>' +
-      '<button class="btn block" data-action="private-tutorial-next">' + (step === steps.length - 1 ? 'Set private code' : 'Continue') + '</button>' +
-      (state.settings.privateTutorialSeen ? '<button class="cancel" data-action="private-tutorial-skip">Skip</button>' : '') + '</div></div>';
-  }
-
-  function privateCodeView() {
-    return '<div class="overlay" style="z-index:71"><div class="overlay-inner welcome"><div class="private-tutorial-mark">🔐</div><h1>Set your private code</h1><p>Choose 4–8 digits. You will enter this on the calculator to open Diary.</p><label class="field"><span>Private code</span><input id="private-code" class="input" inputmode="numeric" pattern="[0-9]*" maxlength="8" type="password" placeholder="4–8 digits" autocomplete="off"></label><label class="field"><span>Confirm code</span><input id="private-code-confirm" class="input" inputmode="numeric" pattern="[0-9]*" maxlength="8" type="password" placeholder="Enter it again" autocomplete="off"></label><p class="hint" id="private-code-hint"></p><button class="btn block" data-action="private-save-code">Activate Full Private Mode</button><button class="cancel" data-action="private-code-cancel">Cancel</button></div></div>';
-  }
-
-  function calculatorView() {
-    return '<div class="calculator-screen"><div class="calc-top"><span>Calculator</span><button class="calc-info" data-action="private-calc-info" aria-label="Calculator">⋯</button></div><div class="calc-display" id="calc-display">' + esc(state.calcDisplay || '0') + '</div><div class="calc-grid">' +
-      ['AC','⌫','÷','×','7','8','9','−','4','5','6','+','1','2','3','=','0','.'].map(function (key) { return '<button class="calc-key ' + (['÷','×','−','+','='].includes(key) ? 'operator' : ['AC','⌫'].includes(key) ? 'utility' : '') + '" data-action="calc-key" data-key="' + key + '">' + key + '</button>'; }).join('') +
-      '</div></div>';
   }
 
   function settingsAbout() {
@@ -426,9 +389,7 @@
   function render() {
     const s = state.settings;
     let html = '';
-    if (s.privateMode && !state.privateUnlocked) {
-      html = calculatorView();
-    } else if (!s.name) {
+    if (!s.name) {
       html = onboarding();
     } else if (state.pin && state.pin.mode === 'unlock') {
       html = ''; // while locked, nothing from the diary is drawn
@@ -438,8 +399,6 @@
       if (state.editor) html += editorView();
     }
     if (state.pin) html += pinView();
-    if (state.privateTutorialOpen) html += privateTutorialView();
-    if (state.privateCodeOpen) html += privateCodeView();
     app.innerHTML = html;
     if (state.enter) app.querySelectorAll('.screen, .overlay').forEach(function (el) { el.classList.add('enter'); });
     state.enter = false;
@@ -513,7 +472,7 @@
 
   // Lock again when the app goes to the background, so the screen is hidden in the app switcher
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden && state.settings.pinEnabled && !state.pin && (!state.settings.privateMode || state.privateUnlocked)) {
+    if (document.hidden && state.settings.pinEnabled && !state.pin) {
       persistEditor();
       openPin('unlock');
     }
@@ -532,18 +491,35 @@
       }
     };
   }
-  function exportBackup() {
+  async function exportBackup() {
     const payload = backupPayload();
+    const filename = 'Diary-backup-' + L.dateKey(new Date()) + '.diarybackup';
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+
+    // On supported Android/WebView versions, open the system share sheet so
+    // the user explicitly chooses where the backup file is saved.
+    try {
+      const file = new File([blob], filename, { type: 'application/json' });
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ title: 'Save Diary backup', text: 'Choose where to save your Diary backup.', files: [file] });
+        toast('Choose a destination in the share menu to save your backup.');
+        return;
+      }
+    } catch (error) {
+      // If sharing was canceled, do not silently trigger a second download.
+      if (error && error.name === 'AbortError') return;
+    }
+
+    // Browser fallback: the file is sent to the browser's normal download flow.
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'Diary-backup-' + L.dateKey(new Date()) + '.diarybackup';
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-    toast('Backup prepared');
+    toast('Backup download started. Check your browser Downloads or download notification.');
   }
   function validBackup(payload) {
     if (!payload || payload.format !== 'diary-backup' || payload.version !== 1 || !payload.data) return false;
@@ -578,55 +554,8 @@
     }
   }
 
-  function calcKey(key) {
-    if (key === 'AC') { state.calcDisplay = '0'; state.calcFirst = null; state.calcOperator = null; state.calcReplace = false; render(); return; }
-    if (key === '⌫') { state.calcDisplay = state.calcDisplay.length > 1 ? state.calcDisplay.slice(0, -1) : '0'; render(); return; }
-    if (/^\d$/.test(key)) { state.calcDisplay = (state.calcDisplay === '0' || state.calcReplace) ? key : (state.calcDisplay.length < 12 ? state.calcDisplay + key : state.calcDisplay); state.calcReplace = false; render(); return; }
-    if (key === '.') { if (!state.calcDisplay.includes('.')) state.calcDisplay += '.'; render(); return; }
-    if (['+','−','×','÷'].includes(key)) { state.calcFirst = Number(state.calcDisplay); state.calcOperator = key; state.calcReplace = true; render(); return; }
-    if (key === '=') {
-      const code = state.settings.privateCode;
-      if (code) {
-        L.hashPin(state.calcDisplay, code.salt).then(function (hash) {
-          if (hash === code.hash) { state.privateUnlocked = true; state.privateModeOpen = true; state.calcDisplay = '0'; if (state.settings.pinEnabled) openPin('unlock'); else render(); return; }
-          calcEvaluate();
-        });
-      } else calcEvaluate();
-    }
-    function calcEvaluate() {
-      if (state.calcOperator && state.calcFirst !== null) {
-        const second = Number(state.calcDisplay); let result = second;
-        if (state.calcOperator === '+') result = state.calcFirst + second;
-        if (state.calcOperator === '−') result = state.calcFirst - second;
-        if (state.calcOperator === '×') result = state.calcFirst * second;
-        if (state.calcOperator === '÷') result = second === 0 ? NaN : state.calcFirst / second;
-        state.calcDisplay = Number.isFinite(result) ? String(Number(result.toPrecision(10))) : 'Error';
-        state.calcFirst = null; state.calcOperator = null; state.calcReplace = true;
-      }
-      render();
-    }
-  }
-
   // ---------- actions (clicks) ----------
   const actions = {
-    'private-toggle': function (t) {
-      if (t.checked) { state.privateTutorialOpen = true; state.privateTutorialStep = 0; render(); }
-      else { state.settings.privateMode = false; saveSettings(); state.privateUnlocked = false; toast('Full Private Mode is off'); render(); }
-    },
-    'private-tutorial-next': function () { if ((state.privateTutorialStep || 0) < 3) { state.privateTutorialStep++; render(); } else { state.privateTutorialOpen = false; state.privateCodeOpen = true; render(); } },
-    'private-tutorial-skip': function () { state.settings.privateTutorialSeen = true; saveSettings(); state.privateTutorialOpen = false; if (!state.settings.privateCode) { state.privateCodeOpen = true; } else { state.settings.privateMode = true; state.privateUnlocked = false; } render(); },
-    'private-code-cancel': function () { state.privateCodeOpen = false; state.privateTutorialOpen = false; render(); },
-    'private-save-code': async function () {
-      const a = document.getElementById('private-code').value; const b = document.getElementById('private-code-confirm').value; const hint = document.getElementById('private-code-hint');
-      if (!/^\d{4,8}$/.test(a)) { hint.textContent = 'Choose a code with 4–8 digits.'; return; }
-      if (a !== b) { hint.textContent = 'The codes do not match.'; return; }
-      const salt = L.newSalt(); state.settings.privateCode = { salt: salt, hash: await L.hashPin(a, salt) };
-      state.settings.privateTutorialSeen = true; state.settings.privateMode = true; saveSettings(); state.privateCodeOpen = false; state.privateUnlocked = false; state.calcDisplay = '0'; toast('Full Private Mode activated'); render();
-    },
-    'private-change-code': async function () { const current = window.prompt('Enter your current private code'); if (current === null) return; const rec = state.settings.privateCode; if (!rec || await L.hashPin(current, rec.salt) !== rec.hash) { toast('That code was not correct'); return; } state.privateCodeOpen = true; render(); },
-    'private-return': function () { state.privateUnlocked = false; state.view = 'home'; state.sub = null; state.calcDisplay = '0'; render(); },
-    'private-calc-info': function () { toast('Enter your private code and press = to open Diary'); },
-    'calc-key': async function (t) { calcKey(t.dataset.key); },
     onboard: function () {
       const name = document.getElementById('ob-name').value.trim();
       if (!name) { document.getElementById('ob-hint').textContent = 'Please tell me your name first.'; return; }
