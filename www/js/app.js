@@ -320,7 +320,7 @@ import { Capacitor } from '@capacitor/core';
       '<div class="group"><p class="note">Create a backup file, then choose where to save it. On Android, use the share sheet and select a destination app. Diary does not upload backups.</p>' +
       '<div class="card"><button class="btn block" data-action="backup-export">Create backup</button>' +
       '<button class="btn ghost block" data-action="backup-import" style="margin-top:10px">Restore backup</button>' +
-      '<input id="backup-file" type="file" accept=".diarybackup,.json,application/json" hidden>' +
+      '<input id="backup-file" type="file" accept="*/*" hidden>' +
       '</div><p class="note">A backup contains your diary entries, moods, settings, and passcode lock record. Keep the file somewhere private. Restoring replaces the current diary data after confirmation.</p></div></div>';
   }
 
