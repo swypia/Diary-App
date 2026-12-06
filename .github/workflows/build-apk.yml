@@ -2,14 +2,19 @@ name: Build APK
 
 # Builds an installable APK every time you push to main.
 # Download it from Actions -> latest run -> Artifacts.
+# Push a tag like v1.0.0 to also publish it as a GitHub Release, which is what
+# the "Download" buttons on the website and README point to.
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 jobs:
   apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -105,3 +110,21 @@ jobs:
           name: Diary-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      # ---------- publish a GitHub Release (only when a tag like v1.0.0 is pushed) ----------
+      - name: Publish release (signed APK)
+        if: startsWith(github.ref, 'refs/tags/v') && steps.mode.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/Diary-release.apk" \
+            --title "Diary $GITHUB_REF_NAME" --generate-notes
+
+      - name: Publish release (debug APK)
+        if: startsWith(github.ref, 'refs/tags/v') && steps.mode.outputs.release != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/Diary-debug.apk"
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/Diary-debug.apk" \
+            --title "Diary $GITHUB_REF_NAME" --generate-notes

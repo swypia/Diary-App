@@ -2,90 +2,70 @@
   <img src="design/banner.png" alt="Diary: a soft pastel journal" width="100%">
 </p>
 
-## Diary
+# Diary
 
-Diary is a cute, minimal journaling app made for slowing down. Each day you can write a few lines, pick a little face that matches your mood, and see your days fill the calendar with soft colors. It greets you by name depending on the time of day, from a gentle good morning to a sleepy good night.
+**A soft little place for your day.**
 
-Make it yours with light, dark or system mode, pastel pink, blue or violet themes, or a fully custom look with your own colors and font. Lock it with a passcode to keep your thoughts private. Everything stays on your phone, with no accounts and no sharing.
+Diary is a cute, minimal journal for Android. Write a few lines, pick a little face that matches your mood, and watch your calendar fill with soft colors. No accounts, no ads, no sharing. Everything stays on your phone.
 
-Created by Swypia.
+[**Download the app**](https://github.com/swypia/Diary-App/releases/latest) · [Visit the website](https://swypia.github.io/Diary-App/)
 
-## Features
+## What you can do
 
-- **Daily entry** on a lined page, with a mood picker of five little faces
-- **Calendar** where each day you wrote is colored by your mood
-- **Greeting** with your name that changes through the day: good morning, afternoon, evening and night
-- **Passcode lock** (4 digits) that also hides the app when you switch away from it
-- **Settings**
-  - **General:** your name and username, passcode on/off and change
-  - **Personalisation:** Light, Dark or System mode; Pastel Pink, Blue and Violet themes; a Custom theme where you pick your own colors; and a font choice
-  - **About:** what Diary is and who made it
+- **Write a page for each day** on a lined page. Pick one of five mood faces (happy, calm, okay, sad, upset). Even a mood with no words counts as an entry.
+- **See your month at a glance.** Every day you wrote is colored by your mood.
+- **Get a friendly hello.** Diary greets you by name, from good morning to good night, and keeps count of your entries and day streak.
+- **Lock it with a passcode.** Choose a 4-digit code. Diary also hides itself when you switch to another app.
+- **Make it yours.** Light, dark or follow your phone. Pastel Pink, Blue or Violet, or pick your own colors. Choose from five fonts.
+- **Back up your diary.** Save a backup file anywhere you like, and restore it on a new phone.
 
-## Get the Android app (APK)
+## Install on your phone
 
-The APK is built for you by GitHub, so you don't need Android Studio.
+Diary is installed from an APK file, not from an app store.
 
-1. Push to the `main` branch (or open the **Actions** tab, choose **Build APK** and press **Run workflow**).
-2. Wait a few minutes for the run to turn green.
-3. Open the run and download the APK from the **Artifacts** section. It is a zip: **Diary-release-apk** holds `Diary-release.apk`, and **Diary-debug-apk** holds `app-debug.apk`.
-4. Copy the APK to your phone and open it. Android may ask you to allow installs from this source.
+1. Open the [latest release](https://github.com/swypia/Diary-App/releases/latest) on your phone and download the `.apk` file.
+2. Tap the file in your downloads.
+3. If Android asks, allow installs from this source, then tap **Install**.
+4. Open Diary, type your name, and start writing.
 
-### Release builds (signed)
+Android only for now. There is no iPhone version yet.
 
-A release APK must be signed with your own key. Until you add one, the build makes a debug APK instead.
+## Backing up and moving to a new phone
 
-**One-time setup** (on a computer with Java installed):
+Your entries live only on your phone, so if you uninstall Diary or lose the phone, they are gone. A backup keeps them safe.
 
-1. Create your key. It asks for passwords and a few details:
-   ```bash
-   keytool -genkeypair -v -keystore diary-release.jks -alias diary -keyalg RSA -keysize 2048 -validity 10000
-   ```
-2. Turn the key file into text:
-   ```bash
-   base64 -w0 diary-release.jks      # on macOS: base64 -i diary-release.jks
-   ```
-3. In the repo go to **Settings > Secrets and variables > Actions > New repository secret** and add four secrets:
+**Make a backup:** Settings > Backup & restore > **Create backup**. Pick where to save it from the share menu, such as Google Drive or your Files app.
 
-   | Secret name | Value |
-   | --- | --- |
-   | `ANDROID_KEYSTORE_BASE64` | the text from step 2 |
-   | `ANDROID_KEYSTORE_PASSWORD` | the keystore password you chose |
-   | `ANDROID_KEY_ALIAS` | `diary` |
-   | `ANDROID_KEY_PASSWORD` | the key password you chose |
+**Restore a backup:** Install Diary on the new phone, go to Settings > Backup & restore > **Restore backup**, and choose your backup file. Restoring replaces whatever is in Diary at that moment.
 
-4. Run **Build APK** again. You now get **Diary-release-apk**.
+## Your privacy
 
-**Keep `diary-release.jks` and its passwords safe, and never commit them.** Back them up somewhere private. If you lose the key, you can't publish updates to the same app.
+- Your entries are stored on your device. Diary does not upload anything and has no accounts.
+- **The passcode is a lock, not encryption.** It keeps other people out of the app, but your entries are not scrambled. A forgotten passcode cannot be recovered.
+- **Backup files are not encrypted either.** They hold your entries, moods, settings and passcode record as plain text. Keep them somewhere private.
 
-## Try it in a browser
+## Questions
 
-No build needed. Open `www/index.html` in a browser, ideally with a phone-sized window.
+**Is Diary free?**
+Yes. It is free and open source under the MIT License.
 
-```bash
-npm test      # checks the dates, greetings, colors and passcode logic
-```
+**I forgot my passcode. What now?**
+There is no way to recover it, and a backup brings the same passcode back when you restore it. The only way out is to uninstall and reinstall Diary, which starts you fresh and deletes the entries on that phone. Pick a code you will remember.
 
-## Project layout
+**Why does Android warn me when I install?**
+Android shows this for any app that does not come from an app store. Allowing the install from the source you downloaded from is normal.
 
-```
-www/                 the app (index.html, css/, js/, assets/logo.svg)
-assets/              icon, adaptive icon layers and splash screens (PNG)
-design/              logo, banner and splash sources (SVG) and the banner image
-tests/               logic tests
-capacitor.config.json  wraps the web app as an Android app (appId com.swypia.diary)
-.github/workflows/build-apk.yml  builds the APK
-```
+**Why do the fonts look different on my phone?**
+Diary uses the fonts already on your phone, so the same choice can look a little different from one phone to another.
 
-## Good to know
+## Coming later
 
-- **Your entries stay on the device** in the app's local storage. Uninstalling the app deletes them, and there is no backup yet.
-- **The passcode is a privacy lock, not encryption.** It keeps people out of the app, but the entries themselves are not encrypted. A forgotten passcode cannot be recovered.
-- **Fonts are the ones already on your phone**, so they can look a little different from one device to another.
+Reminders to write, stickers on entries, and a year-in-moods view.
 
-## Ideas for next time
+## For developers and contributors
 
-Backup and restore, reminders to write, stickers on entries, a year-in-moods view, and a signed release build.
+Contributions are welcome through pull requests. How to build, test and publish the app is in [BUILDING.md](BUILDING.md).
 
 ## License
 
-MIT. See [LICENSE](LICENSE). Contributions are welcome through pull requests.
+MIT. See [LICENSE](LICENSE). Created by Swypia.

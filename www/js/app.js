@@ -338,7 +338,6 @@ import { Capacitor } from '@capacitor/core';
     if (state.sub === 'general') return settingsGeneral();
     if (state.sub === 'personal') return settingsPersonal();
     if (state.sub === 'backup') return settingsBackup();
-    if (state.sub === 'private') return settingsPrivate();
     if (state.sub === 'about') return settingsAbout();
     return settingsRoot();
   }
