@@ -11,14 +11,18 @@
   "scripts": {
     "test": "node tests/logic.test.js",
     "assets": "capacitor-assets generate --android",
-    "sync": "cap sync android"
+    "sync": "cap sync android",
+    "build": "esbuild www/js/app.js --bundle --format=iife --outfile=www/js/app.bundle.js"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
-    "@capacitor/core": "^8.0.0"
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/filesystem": "^8.0.0",
+    "@capacitor/share": "^8.0.0"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.0",
-    "@capacitor/cli": "^8.0.0"
+    "@capacitor/cli": "^8.0.0",
+    "esbuild": "^0.25.0"
   }
 }
