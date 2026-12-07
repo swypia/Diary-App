@@ -1,6 +1,7 @@
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
 
 /* Diary: the whole app UI. Everything is saved on the device with localStorage. */
 (function () {
@@ -12,7 +13,7 @@ import { Capacitor } from '@capacitor/core';
   const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : { matches: false };
 
   const KEYS = { settings: 'diary.settings', entries: 'diary.entries', pin: 'diary.pin', vault: 'diary.vault' };
-  const APP_VERSION = '1.1.0';
+  const APP_VERSION = '1.2.0';
 
   // ---------- data tables ----------
   const MOODS = [
@@ -54,7 +55,8 @@ import { Capacitor } from '@capacitor/core';
 
   const DEFAULT_SETTINGS = {
     name: '', mode: 'system', theme: 'pink', font: 'soft',
-    custom: { bg: '#FFF4F8', card: '#FFFFFF', accent: '#FF8FB1' }
+    custom: { bg: '#FFF4F8', card: '#FFFFFF', accent: '#FF8FB1' },
+    reminder: { enabled: false, time: '20:00' }
   };
 
   // ---------- storage ----------
@@ -90,11 +92,13 @@ import { Capacitor } from '@capacitor/core';
     view: 'home',
     sub: null,
     cal: { y: now0.getFullYear(), m: now0.getMonth() },
+    calMode: 'month',
     editor: null,
     lock: null,
     enter: false
   };
   state.settings.custom = Object.assign({}, DEFAULT_SETTINGS.custom, state.settings.custom);
+  state.settings.reminder = Object.assign({}, DEFAULT_SETTINGS.reminder, state.settings.reminder);
   delete state.settings.username;
 
   // ---------- helpers ----------
@@ -189,6 +193,43 @@ import { Capacitor } from '@capacitor/core';
     return '<svg viewBox="0 0 40 40"' + px + ' aria-label="' + m.label + '" role="img"><circle cx="20" cy="20" r="18.5" fill="' + m.color + '"/>' + cheeks + inner + '</svg>';
   }
 
+  // ---------- stickers ----------
+  const SK = 'stroke="#5B4560" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+  const STICKERS = [
+    { id: 'star', name: 'Star', svg: '<path d="M20 5l4.6 9.6 10.4 1.4-7.6 7.3 1.9 10.4L20 28.8l-9.3 4.9 1.9-10.4L5 16l10.4-1.4z" fill="#FFE08A" ' + SK + '/>' },
+    { id: 'heart', name: 'Heart', svg: '<path d="M20 34C9 27 5 20 7.5 14.5 10 9.5 16.5 9.5 20 14.5 23.5 9.5 30 9.5 32.5 14.5 35 20 31 27 20 34z" fill="#FF9DBD" ' + SK + '/>' },
+    { id: 'flower', name: 'Flower', svg: '<g fill="#FFC8DD" ' + SK + '><circle cx="20" cy="11" r="6"/><circle cx="29" cy="17.5" r="6"/><circle cx="25.5" cy="28" r="6"/><circle cx="14.5" cy="28" r="6"/><circle cx="11" cy="17.5" r="6"/></g><circle cx="20" cy="20.5" r="5" fill="#FFE08A" ' + SK + '/>' },
+    { id: 'sun', name: 'Sun', svg: '<path d="M20 4v4M20 32v4M4 20h4M32 20h4M8.7 8.7l2.8 2.8M28.5 28.5l2.8 2.8M8.7 31.3l2.8-2.8M28.5 11.5l2.8-2.8" fill="none" ' + SK + '/><circle cx="20" cy="20" r="8" fill="#FFE08A" ' + SK + '/>' },
+    { id: 'moon', name: 'Moon', svg: '<path d="M30 25A12 12 0 1 1 17 8a9.5 9.5 0 0 0 13 17z" fill="#D3C2F5" ' + SK + '/>' },
+    { id: 'cloud', name: 'Cloud', svg: '<path d="M12 30a6.5 6.5 0 0 1-.6-13A8.5 8.5 0 0 1 27.5 14.5 7.8 7.8 0 0 1 28 30z" fill="#BFD8FF" ' + SK + '/>' },
+    { id: 'coffee', name: 'Coffee', svg: '<path d="M9 17h19v8a7 7 0 0 1-7 7h-5a7 7 0 0 1-7-7z" fill="#F5D5B8" ' + SK + '/><path d="M28 19h2.5a3.5 3.5 0 0 1 0 7H28" fill="none" ' + SK + '/><path d="M14 6c-1.5 2 1.5 3 0 5M20 6c-1.5 2 1.5 3 0 5" fill="none" ' + SK + '/>' },
+    { id: 'book', name: 'Book', svg: '<path d="M20 11c-3-2.5-8-3-12-2v21c4-1 9-.5 12 2 3-2.5 8-3 12-2V9c-4-1-9-.5-12 2zM20 11v21" fill="#B8E6C9" ' + SK + '/>' },
+    { id: 'music', name: 'Music', svg: '<path d="M16 28V9l14-3v19" fill="none" ' + SK + '/><circle cx="12.5" cy="28" r="4.5" fill="#D3C2F5" ' + SK + '/><circle cx="26.5" cy="25" r="4.5" fill="#D3C2F5" ' + SK + '/>' },
+    { id: 'cake', name: 'Cake', svg: '<path d="M6 24h28v9H6z" fill="#FFC8DD" ' + SK + '/><path d="M10 16h20v8H10z" fill="#FFF4F8" ' + SK + '/><path d="M20 10v6" fill="none" ' + SK + '/><circle cx="20" cy="7.5" r="2.2" fill="#FFE08A" ' + SK + '/>' },
+    { id: 'leaf', name: 'Leaf', svg: '<path d="M8 32C6 18 16 7 33 7c1 17-9 27-22 25z" fill="#B8E6C9" ' + SK + '/><path d="M8 32C15 24 21 18 27 13" fill="none" ' + SK + '/>' },
+    { id: 'sparkle', name: 'Sparkle', svg: '<path d="M18 8c1 7 4 10 11 14-7 3-10 6-11 13-1-7-4-10-11-13 7-4 10-7 11-14z" fill="#FFE08A" ' + SK + '/><path d="M31 5v6M28 8h6" fill="none" ' + SK + '/>' }
+  ];
+  const STICKER = {};
+  STICKERS.forEach(function (s) { STICKER[s.id] = s; });
+
+  function stickerSvg(id, size) {
+    const s = STICKER[id];
+    if (!s) return '';
+    return '<svg viewBox="0 0 40 40" width="' + size + '" height="' + size + '" aria-hidden="true">' + s.svg + '</svg>';
+  }
+  function stickerStrip(list, size) {
+    if (!Array.isArray(list) || !list.length) return '';
+    return '<div class="stk-strip">' + list.map(function (id) { return stickerSvg(id, size); }).join('') + '</div>';
+  }
+  function placedHtml(list) {
+    if (!list.length) return '<span>Tap a sticker above to add it to this day</span>';
+    return list.map(function (id, i) {
+      const s = STICKER[id];
+      return '<button data-action="remove-sticker" data-i="' + i + '" aria-label="Remove ' + (s ? s.name : '') + ' sticker">' + stickerSvg(id, 30) + '</button>';
+    }).join('');
+  }
+  function moodColor(en) { return en && MOOD[en.mood] ? MOOD[en.mood].color : 'var(--accent-soft)'; }
+
   // ---------- views ----------
   function onboarding() {
     return '<div class="overlay"><div class="overlay-inner welcome">' +
@@ -210,7 +251,7 @@ import { Capacitor } from '@capacitor/core';
     if (L.hasEntry(state.entries, key)) {
       today = '<button class="card today" data-action="open-editor" data-key="' + key + '">' +
         '<div class="today-face">' + (e.mood ? face(e.mood, 52) : '<img src="assets/logo.svg" alt="">') + '</div>' +
-        '<div><h2>Today\'s entry</h2><p>' + (e.text && e.text.trim() ? esc(snippet(e.text, 110)) : 'Mood saved. Tap to add a few words.') + '</p></div></button>';
+        '<div><h2>Today\'s entry</h2><p>' + (e.text && e.text.trim() ? esc(snippet(e.text, 110)) : (e.mood ? 'Mood saved. Tap to add a few words.' : 'Tap to add a few words.')) + '</p>' + stickerStrip(e.stickers, 20) + '</div></button>';
     } else {
       today = '<button class="card today empty" data-action="open-editor" data-key="' + key + '">' +
         '<div class="today-face"><img src="assets/logo.svg" alt=""></div>' +
@@ -226,7 +267,7 @@ import { Capacitor } from '@capacitor/core';
       return '<button class="entry-row" data-action="open-editor" data-key="' + k + '">' +
         '<div class="face">' + (en.mood ? face(en.mood, 40) : '<img src="assets/logo.svg" width="40" height="40" alt="">') + '</div>' +
         '<div class="meta"><div class="when">' + esc(shortDate(L.parseKey(k))) + '</div>' +
-        '<div class="snippet">' + esc(snippet(en.text, 70) || 'Mood only') + '</div></div></button>';
+        '<div class="snippet">' + esc(snippet(en.text, 70) || (en.mood ? 'Mood only' : 'Stickers only')) + '</div>' + stickerStrip(en.stickers, 16) + '</div></button>';
     }).join('');
     return '<div class="screen">' +
       '<header class="hero"><div><p class="hello">Hello, ' + esc(state.settings.name) + '</p><h1>' + g.text + '</h1>' +
@@ -236,7 +277,15 @@ import { Capacitor } from '@capacitor/core';
       '</div>';
   }
 
-  function calendarView() {
+  function calModeSwitch() {
+    return '<div class="seg cal-seg">' + [['month', 'Month'], ['year', 'Year']].map(function (m) {
+      return '<button data-action="cal-mode" data-mode="' + m[0] + '" class="' + (state.calMode === m[0] ? 'selected' : '') + '">' + m[1] + '</button>';
+    }).join('') + '</div>';
+  }
+
+  function calendarView() { return state.calMode === 'year' ? yearView() : monthView(); }
+
+  function monthView() {
     const c = state.cal;
     const now = new Date();
     const todayKey = L.dateKey(now);
@@ -248,18 +297,52 @@ import { Capacitor } from '@capacitor/core';
       const en = state.entries[cell.key];
       const has = L.hasEntry(state.entries, cell.key);
       const future = cell.key > todayKey;
-      const color = has && en.mood ? MOOD[en.mood].color : 'var(--accent-soft)';
-      return '<button class="day' + (has ? ' has' : '') + (cell.key === todayKey ? ' today' : '') + (future ? ' future' : '') + '"' +
-        (has ? ' style="--mood:' + color + '"' : '') + (future ? ' disabled' : '') +
+      const stk = has && Array.isArray(en.stickers) && en.stickers.length;
+      return '<button class="day' + (has ? ' has' : '') + (stk ? ' stk' : '') + (cell.key === todayKey ? ' today' : '') + (future ? ' future' : '') + '"' +
+        (has ? ' style="--mood:' + moodColor(en) + '"' : '') + (future ? ' disabled' : '') +
         ' data-action="open-editor" data-key="' + cell.key + '">' + cell.day + '</button>';
     }).join('');
     const legend = MOODS.map(function (m) { return '<span><i style="background:' + m.color + '"></i>' + m.label + '</span>'; }).join('');
-    return '<div class="screen">' +
+    return '<div class="screen">' + calModeSwitch() +
       '<div class="cal-head"><button class="round-btn" data-action="cal-prev" aria-label="Previous month">' + icon('back') + '</button>' +
       '<h1>' + esc(title) + '</h1>' +
       '<button class="round-btn" data-action="cal-next" aria-label="Next month"' + (atCurrent ? ' disabled' : '') + '>' + icon('next') + '</button></div>' +
       '<div class="card"><div class="cal-grid">' + dows + cells + '</div></div>' +
       '<div class="legend">' + legend + '</div></div>';
+  }
+
+  function yearView() {
+    const y = state.cal.y;
+    const now = new Date();
+    const todayKey = L.dateKey(now);
+    const stats = L.yearStats(state.entries, y);
+    const months = [];
+    for (let m = 0; m < 12; m++) {
+      const name = new Date(y, m, 1).toLocaleDateString(undefined, { month: 'short' });
+      const dots = L.monthGrid(y, m).map(function (cell) {
+        if (!cell) return '<i class="yd blank"></i>';
+        const has = L.hasEntry(state.entries, cell.key);
+        return '<i class="yd' + (has ? ' has' : '') + (cell.key === todayKey ? ' today' : '') + '"' +
+          (has ? ' style="--mood:' + moodColor(state.entries[cell.key]) + '"' : '') + '></i>';
+      }).join('');
+      months.push('<button class="ymonth" data-action="year-month" data-m="' + m + '" aria-label="' + esc(name + ' ' + y) + '"><b>' + esc(name) + '</b><span class="ygrid">' + dots + '</span></button>');
+    }
+    const most = Math.max(1, ...MOODS.map(function (m) { return stats.counts[m.id] || 0; }));
+    const bars = MOODS.map(function (m) {
+      const n = stats.counts[m.id] || 0;
+      return '<div class="mstat" style="--mood:' + m.color + '">' + face(m.id, 28) +
+        '<span class="bar"><i style="width:' + Math.round(n / most * 100) + '%"></i></span><span class="num">' + n + '</span></div>';
+    }).join('');
+    const body = stats.days
+      ? '<div class="chips"><span class="chip"><b>' + stats.days + '</b> ' + (stats.days === 1 ? 'day' : 'days') + ' written</span>' +
+        (stats.longest > 1 ? '<span class="chip"><b>' + stats.longest + '</b> day best streak</span>' : '') + '</div>' +
+        '<div class="card"><h3 class="section-title" style="margin-top:0">How you felt</h3><div class="mstats">' + bars + '</div></div>'
+      : '<p class="note">Nothing written in ' + y + ' yet.</p>';
+    return '<div class="screen">' + calModeSwitch() +
+      '<div class="cal-head"><button class="round-btn" data-action="cal-prev" aria-label="Previous year">' + icon('back') + '</button>' +
+      '<h1>' + y + '</h1>' +
+      '<button class="round-btn" data-action="cal-next" aria-label="Next year"' + (y >= now.getFullYear() ? ' disabled' : '') + '>' + icon('next') + '</button></div>' +
+      '<div class="ymonths">' + months.join('') + '</div>' + '<div style="height:16px"></div>' + body + '</div>';
   }
 
   function listRow(sub, ic, title, small) {
@@ -290,6 +373,14 @@ import { Capacitor } from '@capacitor/core';
       '<div class="group"><h3 class="section-title">Profile</h3><div class="card">' +
       '<label class="field"><span>Name</span><input class="input" data-input="name" maxlength="30" value="' + esc(s.name) + '" autocomplete="off"></label>' +
       '</div></div>' +
+      '<div class="group"><h3 class="section-title">Reminders</h3>' +
+      '<div class="list-row" style="cursor:default"><span class="grow"><b>Daily reminder</b><small>A gentle nudge to write</small></span>' +
+      '<label class="switch"><input type="checkbox" data-action="toggle-reminder"' + (s.reminder.enabled ? ' checked' : '') + ' aria-label="Daily reminder"><span></span></label></div>' +
+      (s.reminder.enabled
+        ? '<div class="card"><label class="color-row"><span>Remind me at</span><input type="time" data-input="r-time" value="' + esc(s.reminder.time) + '"></label></div>' +
+          '<p class="note">The notification never shows what you wrote. It may arrive a few minutes late.</p>'
+        : '') +
+      '</div>' +
       '<div class="group"><h3 class="section-title">Privacy</h3>' +
       '<p class="note">Your entries are encrypted with your password. A forgotten password cannot be recovered.</p>' +
       '<button class="btn ghost block" data-action="change-password">Change password</button>' +
@@ -341,7 +432,7 @@ import { Capacitor } from '@capacitor/core';
       '<h1>Diary</h1><p class="ver">Version ' + APP_VERSION + '</p>' +
       '<div class="card" style="text-align:left">' +
       '<p>Diary is a cute, minimal journaling app made for slowing down. Each day you can write a few lines, pick a little face that matches your mood, and see your days fill the calendar with soft colors.</p>' +
-      '<ul><li>Daily entries with a mood picker</li><li>Calendar of your days</li><li>Light, dark, system and custom themes</li><li>Entries encrypted with your password</li><li>Everything stays on your phone</li></ul></div>' +
+      '<ul><li>Daily entries with a mood picker</li><li>Calendar of your days and a year-in-moods view</li><li>Stickers for your entries</li><li>Optional daily reminder</li><li>Light, dark, system and custom themes</li><li>Entries encrypted with your password</li><li>Everything stays on your phone</li></ul></div>' +
       '<p class="made">Created by <b>Swypia</b></p></div>';
   }
 
@@ -370,6 +461,10 @@ import { Capacitor } from '@capacitor/core';
       '<div class="topbar"><button class="round-btn" data-action="close-editor" aria-label="Back">' + icon('back') + '</button>' +
       '<h2>' + esc(longDate(L.parseKey(ed.key), true)) + '</h2><button class="btn small" data-action="save-entry">Save</button></div>' +
       '<div class="moods">' + moods + '</div>' +
+      '<div class="stickers" role="group" aria-label="Stickers">' + STICKERS.map(function (s) {
+        return '<button data-action="add-sticker" data-sticker="' + s.id + '" aria-label="Add ' + s.name + ' sticker">' + stickerSvg(s.id, 30) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="placed" id="placed">' + placedHtml(ed.stickers) + '</div>' +
       '<textarea id="entry-text" class="paper" data-input="entry" placeholder="Dear diary…">' + esc(ed.text) + '</textarea>' +
       '<div class="editor-actions">' +
       (exists ? '<button class="btn ghost small danger" data-action="delete-entry" id="del-btn">' + (ed.confirmDelete ? 'Tap again to delete' : 'Delete entry') + '</button>' : '<span></span>') +
@@ -424,7 +519,7 @@ import { Capacitor } from '@capacitor/core';
   // ---------- editor ----------
   function openEditor(key) {
     const en = state.entries[key] || {};
-    state.editor = { key: key, mood: en.mood || '', text: en.text || '', confirmDelete: false };
+    state.editor = { key: key, mood: en.mood || '', text: en.text || '', stickers: Array.isArray(en.stickers) ? en.stickers.filter(function (id) { return STICKER[id]; }).slice(0, L.MAX_STICKERS) : [], confirmDelete: false };
     history.pushState({ diary: 'editor' }, '');
     state.enter = true;
     render();
@@ -432,8 +527,8 @@ import { Capacitor } from '@capacitor/core';
   function persistEditor() {
     const ed = state.editor;
     if (!ed) return;
-    if (!ed.mood && !ed.text.trim()) delete state.entries[ed.key];
-    else state.entries[ed.key] = { mood: ed.mood, text: ed.text, updated: Date.now() };
+    if (!ed.mood && !ed.text.trim() && !ed.stickers.length) delete state.entries[ed.key];
+    else state.entries[ed.key] = { mood: ed.mood, text: ed.text, stickers: ed.stickers, updated: Date.now() };
     saveEntries();
   }
 
@@ -642,6 +737,39 @@ import { Capacitor } from '@capacitor/core';
     }
   }
 
+  // ---------- daily reminder ----------
+  const REMINDER_ID = 1;
+  const REMINDER_MSG = {
+    denied: 'Notifications are off for Diary. Turn them on in your phone settings.',
+    unsupported: 'Reminders work in the Android app.',
+    'bad-time': 'Pick a valid time.',
+    error: 'Could not set the reminder.'
+  };
+
+  // Schedules (or cancels) the repeating notification. Returns 'on', 'off' or a REMINDER_MSG key.
+  async function applyReminder(askPermission) {
+    if (!Capacitor.isNativePlatform()) return 'unsupported';
+    const r = state.settings.reminder;
+    try {
+      await LocalNotifications.cancel({ notifications: [{ id: REMINDER_ID }] });
+      if (!r.enabled) return 'off';
+      const t = L.parseTime(r.time);
+      if (!t) return 'bad-time';
+      let perm = await LocalNotifications.checkPermissions();
+      if (perm.display !== 'granted' && askPermission) perm = await LocalNotifications.requestPermissions();
+      if (perm.display !== 'granted') return 'denied';
+      await LocalNotifications.schedule({
+        notifications: [{
+          id: REMINDER_ID,
+          title: 'Diary',
+          body: 'A quiet moment for your day. Want to write a few lines?',
+          schedule: { on: { hour: t.hour, minute: t.minute }, allowWhileIdle: true }
+        }]
+      });
+      return 'on';
+    } catch (e) { return 'error'; }
+  }
+
   // ---------- actions (clicks) ----------
   const actions = {
     onboard: function () {
@@ -669,11 +797,36 @@ import { Capacitor } from '@capacitor/core';
       const ed = state.editor;
       if (!ed.confirmDelete) { ed.confirmDelete = true; t.textContent = 'Tap again to delete'; return; }
       delete state.entries[ed.key]; saveEntries();
-      state.editor.mood = ''; state.editor.text = '';
+      state.editor.mood = ''; state.editor.text = ''; state.editor.stickers = [];
       toast('Entry deleted'); history.back();
     },
-    'cal-prev': function () { const c = state.cal; c.m--; if (c.m < 0) { c.m = 11; c.y--; } render(); },
-    'cal-next': function () { const c = state.cal; c.m++; if (c.m > 11) { c.m = 0; c.y++; } render(); },
+    'cal-prev': function () { const c = state.cal; if (state.calMode === 'year') c.y--; else { c.m--; if (c.m < 0) { c.m = 11; c.y--; } } render(); },
+    'cal-next': function () { const c = state.cal; if (state.calMode === 'year') c.y++; else { c.m++; if (c.m > 11) { c.m = 0; c.y++; } } render(); },
+    'cal-mode': function (t) { state.calMode = t.dataset.mode === 'year' ? 'year' : 'month'; render(); },
+    'year-month': function (t) { state.cal.m = Number(t.dataset.m); state.calMode = 'month'; render(); },
+    'add-sticker': function (t) {
+      const ed = state.editor;
+      if (!STICKER[t.dataset.sticker]) return;
+      if (ed.stickers.length >= L.MAX_STICKERS) { toast('Eight stickers is the limit for one day.'); return; }
+      ed.stickers.push(t.dataset.sticker);
+      document.getElementById('placed').innerHTML = placedHtml(ed.stickers);
+    },
+    'remove-sticker': function (t) {
+      const ed = state.editor;
+      ed.stickers.splice(Number(t.dataset.i), 1);
+      document.getElementById('placed').innerHTML = placedHtml(ed.stickers);
+    },
+    'toggle-reminder': function (t, ev) {
+      ev.preventDefault();
+      const r = state.settings.reminder;
+      if (r.enabled) { r.enabled = false; saveSettings(); applyReminder(false); render(); return; }
+      r.enabled = true;
+      applyReminder(true).then(function (res) {
+        if (res === 'on') toast('Reminder is on');
+        else { r.enabled = false; toast(REMINDER_MSG[res] || REMINDER_MSG.error); }
+        saveSettings(); render();
+      });
+    },
     'settings-open': function (t) { state.sub = t.dataset.sub; history.pushState({ diary: 'sub' }, ''); window.scrollTo(0, 0); state.enter = true; render(); },
     'settings-back': function () { history.back(); },
     'backup-export': function () { exportBackup(); },
@@ -705,6 +858,10 @@ import { Capacitor } from '@capacitor/core';
     const s = state.settings;
     if (kind === 'entry') { if (state.editor) state.editor.text = t.value; return; }
     if (kind === 'name') { if (t.value.trim()) { s.name = t.value.trim(); saveSettings(); } return; }
+    if (kind === 'r-time') {
+      if (L.parseTime(t.value)) { s.reminder.time = t.value; saveSettings(); if (s.reminder.enabled) applyReminder(false); }
+      return;
+    }
     const map = { 'c-bg': 'bg', 'c-card': 'card', 'c-accent': 'accent' };
     if (map[kind]) { s.custom[map[kind]] = t.value; saveSettings(); applyTheme(); }
   });
@@ -720,4 +877,5 @@ import { Capacitor } from '@capacitor/core';
   if (state.settings.name) state.lock = startLock();
   state.enter = true;
   render();
+  applyReminder(false); // keeps the schedule right after an update or a restored backup
 })();

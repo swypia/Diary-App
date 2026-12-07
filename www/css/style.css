@@ -177,3 +177,30 @@ svg { display: block; }
   * { animation: none !important; transition: none !important; }
 }
 
+
+/* ---------- year view ---------- */
+.cal-seg { margin-bottom: 18px; }
+.ymonths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ymonth { background: var(--surface); border-radius: 18px; padding: 10px 10px 12px; box-shadow: var(--shadow); text-align: left; display: grid; gap: 6px; align-content: start; }
+.ymonth b { font-size: 12px; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.ygrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.yd { aspect-ratio: 1; border-radius: 50%; background: var(--border); opacity: 0.55; display: block; }
+.yd.has { background: var(--mood); opacity: 1; }
+.yd.blank { visibility: hidden; }
+.yd.today { outline: 1.5px solid var(--accent); outline-offset: 1px; opacity: 1; }
+.mstats { display: grid; gap: 10px; }
+.mstat { display: grid; grid-template-columns: 28px 1fr 30px; gap: 10px; align-items: center; font-size: 13px; }
+.mstat .bar { height: 10px; border-radius: 999px; background: var(--border); overflow: hidden; display: block; }
+.mstat .bar i { display: block; height: 100%; border-radius: 999px; background: var(--mood); }
+.mstat .num { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.day { position: relative; }
+.day.stk::after { content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+/* ---------- stickers ---------- */
+.stickers { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; scrollbar-width: none; }
+.stickers::-webkit-scrollbar { display: none; }
+.stickers button { flex: none; width: 46px; height: 46px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); display: grid; place-items: center; }
+.placed { display: flex; flex-wrap: wrap; gap: 6px; min-height: 44px; align-items: center; margin-bottom: 10px; color: var(--muted); font-size: 13px; padding: 0 4px; }
+.placed button { width: 40px; height: 40px; border-radius: 14px; background: var(--accent-soft); display: grid; place-items: center; }
+.stk-strip { display: flex; gap: 3px; margin-top: 4px; flex-wrap: wrap; }
+.color-row input[type="time"] { border: 0; background: var(--accent-soft); border-radius: 12px; padding: 8px 10px; }

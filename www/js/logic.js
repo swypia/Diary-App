@@ -37,7 +37,30 @@
 
   function hasEntry(entries, key) {
     var e = entries[key];
-    return !!(e && (e.mood || (e.text || '').trim()));
+    return !!(e && (e.mood || (e.text || '').trim() || (e.stickers && e.stickers.length)));
+  }
+
+  // Totals for a year: days written, best run of days in a row, and entries per mood ('none' = no mood picked)
+  function yearStats(entries, year) {
+    var counts = {}, days = 0, longest = 0, run = 0;
+    var d = new Date(year, 0, 1);
+    while (d.getFullYear() === year) {
+      var k = dateKey(d);
+      if (hasEntry(entries, k)) {
+        days++; run++;
+        if (run > longest) longest = run;
+        var m = entries[k].mood || 'none';
+        counts[m] = (counts[m] || 0) + 1;
+      } else run = 0;
+      d.setDate(d.getDate() + 1);
+    }
+    return { days: days, longest: longest, counts: counts };
+  }
+
+  // "08:30" -> { hour: 8, minute: 30 }, or null when it is not a valid time
+  function parseTime(text) {
+    var m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(text));
+    return m ? { hour: Number(m[1]), minute: Number(m[2]) } : null;
   }
 
   // Consecutive days with an entry. If today is still empty, the streak counts back from yesterday.
@@ -179,6 +202,7 @@
   }
 
   return {
+    MAX_STICKERS: 8, yearStats: yearStats, parseTime: parseTime,
     MIN_PASSWORD: MIN_PASSWORD, newSession: newSession, seal: seal, open: open, isVault: isVault,
     dateKey: dateKey, parseKey: parseKey, greetingFor: greetingFor, monthGrid: monthGrid,
     hasEntry: hasEntry, streak: streak, hexToRgb: hexToRgb, mix: mix, luminance: luminance,

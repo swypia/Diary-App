@@ -72,3 +72,22 @@ const pal = L.customPalette('#FFF5F8', '#FFFFFF', '#FF8FB1');
   await assert.rejects(L.open(vault, 'wrong horse'));
   console.log('All encryption tests passed');
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// year stats, stickers, reminder time
+(() => {
+  const assert = require('assert');
+  const L = require('../www/js/logic.js');
+  assert.ok(L.hasEntry({ a: { mood: '', text: '', stickers: ['star'] } }, 'a'));
+  assert.ok(!L.hasEntry({ a: { mood: '', text: ' ', stickers: [] } }, 'a'));
+  const entries = {
+    '2025-12-31': { mood: 'calm' },
+    '2026-01-01': { mood: 'happy' },
+    '2026-01-02': { text: 'words only' },
+    '2026-01-04': { mood: 'sad' }
+  };
+  assert.deepStrictEqual(L.yearStats(entries, 2026), { days: 3, longest: 2, counts: { happy: 1, none: 1, sad: 1 } });
+  assert.deepStrictEqual(L.yearStats({}, 2026), { days: 0, longest: 0, counts: {} });
+  assert.deepStrictEqual(L.parseTime('07:05'), { hour: 7, minute: 5 });
+  ['24:00', '7:05', '12:60', '', 'abc'].forEach((bad) => assert.strictEqual(L.parseTime(bad), null));
+  console.log('All year, sticker and reminder tests passed');
+})();

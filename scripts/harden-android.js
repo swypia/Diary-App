@@ -1,5 +1,5 @@
 // Run after `npx cap add android`. Keeps the diary out of Android's cloud backup,
-// blocks screenshots and the recent-apps preview, and sets the APK version from package.json.
+// blocks screenshots and the recent-apps preview, allows reminder notifications, and sets the APK version from package.json.
 // Fails the build if it can't.
 const fs = require('fs');
 const path = require('path');
@@ -14,6 +14,12 @@ const main = 'android/app/src/main';
 edit(path.join(main, 'AndroidManifest.xml'),
   (s) => s.replace('android:allowBackup="true"', 'android:allowBackup="false"'),
   /android:allowBackup="false"/);
+
+// Android 13+ needs this permission before any notification can appear (used by the daily reminder).
+edit(path.join(main, 'AndroidManifest.xml'),
+  (s) => s.includes('android.permission.POST_NOTIFICATIONS') ? s
+    : s.replace('</manifest>', '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n</manifest>'),
+  /android\.permission\.POST_NOTIFICATIONS/);
 
 const { appId } = require('../capacitor.config.json');
 edit(path.join(main, 'java', ...appId.split('.'), 'MainActivity.java'),

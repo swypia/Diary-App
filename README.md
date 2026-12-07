@@ -14,6 +14,9 @@ Diary is a cute, minimal journal for Android. Write a few lines, pick a little f
 
 - **Write a page for each day** on a lined page. Pick one of five mood faces (happy, calm, okay, sad, upset). Even a mood with no words counts as an entry.
 - **See your month at a glance.** Every day you wrote is colored by your mood.
+- **Look back over the whole year.** The Year view shows all twelve months in color, plus how many days you wrote, your best streak, and a count of each mood.
+- **Decorate your days.** Add up to 8 little stickers (stars, hearts, flowers and more) to any day. They are saved with your entry, so they are encrypted too.
+- **Get a gentle reminder.** Turn on a daily notification and pick the time. It never shows what you wrote, and it may arrive a few minutes late.
 - **Get a friendly hello.** Diary greets you by name, from good morning to good night, and keeps count of your entries and day streak.
 - **Lock it with a password.** Your entries are encrypted, and Diary locks when you switch to another app.
 - **Make it yours.** Light, dark or follow your phone. Pastel Pink, Blue or Violet, or pick your own colors. Choose from five fonts.
@@ -44,6 +47,7 @@ Your entries live only on your phone, so if you uninstall Diary or lose the phon
 - **Your entries are encrypted** (AES-256) with your password, which is never saved. A forgotten password cannot be recovered.
 - **Backup files keep entries encrypted too.** Your name and theme are not encrypted. Backups made with version 1.0.0 are plain text, so delete them once you have a new one.
 - Diary is left out of Android's cloud backup and blocks screenshots.
+- Reminders are scheduled on your phone. Diary asks for permission to send notifications only when you turn a reminder on.
 - Encryption is only as strong as your password, so avoid short or common ones.
 
 ## Questions
@@ -62,7 +66,7 @@ Diary uses the fonts already on your phone, so the same choice can look a little
 
 ## Coming later
 
-Reminders to write, stickers on entries, and a year-in-moods view.
+Searching your entries and exporting your diary.
 
 ## For developers and contributors
 
