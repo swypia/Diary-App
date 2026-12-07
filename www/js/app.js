@@ -32,7 +32,12 @@ import { LocalNotifications } from '@capacitor/local-notifications';
     { id: 'playful', name: 'Playful', css: 'casual, "Comic Sans MS", "Chalkboard SE", cursive' },
     { id: 'script', name: 'Script', css: 'cursive' },
     { id: 'classic', name: 'Classic', css: 'Georgia, "Noto Serif", serif' },
-    { id: 'typewriter', name: 'Typewriter', css: '"Courier New", ui-monospace, monospace' }
+    { id: 'typewriter', name: 'Typewriter', css: '"Courier New", ui-monospace, monospace' },
+    { id: 'rounded', name: 'Rounded', css: 'ui-rounded, "SF Pro Rounded", "Varela Round", Nunito, system-ui, sans-serif' },
+    { id: 'light', name: 'Light', css: 'sans-serif-light, "Helvetica Neue", system-ui, sans-serif' },
+    { id: 'condensed', name: 'Condensed', css: 'sans-serif-condensed, "Arial Narrow", system-ui, sans-serif' },
+    { id: 'elegant', name: 'Elegant', css: '"Palatino Linotype", Palatino, "Book Antiqua", "Noto Serif", serif' },
+    { id: 'handwriting', name: 'Handwriting', css: '"Bradley Hand", "Segoe Print", "Noto Sans Handwriting", "Dancing Script", cursive' }
   ];
 
   const THEMES = {
@@ -55,8 +60,9 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 
   const DEFAULT_SETTINGS = {
     name: '', mode: 'system', theme: 'pink', font: 'soft',
-    custom: { bg: '#FFF4F8', card: '#FFFFFF', accent: '#FF8FB1' },
-    reminder: { enabled: false, time: '20:00' }
+    custom: { bg: '#FFF4F8', card: '#FFFFFF', accent: '#FF8FB1', text: '' },
+    reminder: { enabled: false, time: '20:00' },
+    cardOpacity: 100, entrySize: 17, lineSpacing: 'normal', roundness: 'soft'
   };
 
   // ---------- storage ----------
@@ -84,6 +90,22 @@ import { LocalNotifications } from '@capacitor/local-notifications';
     return writing;
   }
 
+  const HEX = /^#[0-9a-fA-F]{6}$/;
+  const LINE_SPACING = { tight: 1.7, normal: 1.9, roomy: 2.2 };
+  const ROUNDNESS = { sharp: '12px', soft: '24px', round: '34px' };
+  function clampNum(v, lo, hi, d) { const n = Number(v); return isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; }
+
+  // Settings can come from an old version or a backup file, so anything odd is replaced by a safe value
+  function sanitizeSettings(s) {
+    ['bg', 'card', 'accent'].forEach(function (k) { if (!HEX.test(s.custom[k])) s.custom[k] = DEFAULT_SETTINGS.custom[k]; });
+    if (!HEX.test(s.custom.text)) s.custom.text = '';
+    delete s.moodColors; // an earlier test version stored mood colors here
+    s.cardOpacity = Math.round(clampNum(s.cardOpacity, 30, 100, 100));
+    s.entrySize = Math.round(clampNum(s.entrySize, 14, 24, 17));
+    if (!LINE_SPACING[s.lineSpacing]) s.lineSpacing = 'normal';
+    if (!ROUNDNESS[s.roundness]) s.roundness = 'soft';
+  }
+
   const now0 = new Date();
   const state = {
     settings: Object.assign({}, DEFAULT_SETTINGS, load(KEYS.settings, {})),
@@ -95,10 +117,12 @@ import { LocalNotifications } from '@capacitor/local-notifications';
     calMode: 'month',
     editor: null,
     lock: null,
+    picker: null,
     enter: false
   };
   state.settings.custom = Object.assign({}, DEFAULT_SETTINGS.custom, state.settings.custom);
   state.settings.reminder = Object.assign({}, DEFAULT_SETTINGS.reminder, state.settings.reminder);
+  sanitizeSettings(state.settings);
   delete state.settings.username;
 
   // ---------- helpers ----------
@@ -136,7 +160,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
   }
   function palette() {
     const s = state.settings;
-    if (s.theme === 'custom') return L.customPalette(s.custom.bg, s.custom.card, s.custom.accent);
+    if (s.theme === 'custom') return L.customPalette(s.custom.bg, s.custom.card, s.custom.accent, s.custom.text);
     const t = THEMES[s.theme] || THEMES.pink;
     return isDark() ? t.dark : t.light;
   }
@@ -144,14 +168,18 @@ import { LocalNotifications } from '@capacitor/local-notifications';
     const p = palette();
     const r = document.documentElement.style;
     r.setProperty('--bg', p.bg);
-    r.setProperty('--surface', p.surface);
+    const s = state.settings;
+    r.setProperty('--surface', s.cardOpacity >= 100 ? p.surface : 'color-mix(in srgb, ' + p.surface + ' ' + s.cardOpacity + '%, transparent)');
     r.setProperty('--text', p.text);
     r.setProperty('--muted', p.muted);
     r.setProperty('--accent', p.accent);
     r.setProperty('--accent-soft', p.accentSoft);
     r.setProperty('--border', p.border);
     r.setProperty('--on-accent', p.onAccent);
-    r.setProperty('--font', fontOf(state.settings.font).css);
+    r.setProperty('--font', fontOf(s.font).css);
+    r.setProperty('--entry-size', s.entrySize + 'px');
+    r.setProperty('--lh', Math.round(s.entrySize * LINE_SPACING[s.lineSpacing]) + 'px');
+    r.setProperty('--radius', ROUNDNESS[s.roundness]);
     r.colorScheme = isDark() ? 'dark' : 'light';
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', p.bg);
@@ -160,6 +188,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 
   // ---------- icons & faces ----------
   const ICONS = {
+    edit: '<path d="M4 20l1-4.5L16.2 4.3a2.1 2.1 0 0 1 3 3L7.9 18.6z"/><path d="M14.5 6l3.5 3.5"/>',
     home: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>',
     calendar: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/>',
     settings: '<path d="M4 8h9M18 8h2M4 16h2M11 16h9"/><circle cx="15.5" cy="8" r="2.2"/><circle cx="8.5" cy="16" r="2.2"/>',
@@ -190,7 +219,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
     if (id === 'upset') inner = dots + '<path d="M10 14l7 3M30 14l-7 3" ' + st + '/><path d="M16 28q4-3 8 0" ' + st + '/>';
     const cheeks = '<ellipse cx="9" cy="24" rx="3" ry="2" fill="#FF9DBD" opacity=".45"/><ellipse cx="31" cy="24" rx="3" ry="2" fill="#FF9DBD" opacity=".45"/>';
     const px = size ? ' width="' + size + '" height="' + size + '"' : '';
-    return '<svg viewBox="0 0 40 40"' + px + ' aria-label="' + m.label + '" role="img"><circle cx="20" cy="20" r="18.5" fill="' + m.color + '"/>' + cheeks + inner + '</svg>';
+    return '<svg viewBox="0 0 40 40"' + px + ' aria-label="' + m.label + '" role="img"><circle cx="20" cy="20" r="18.5" fill="' + moodHex(id) + '"/>' + cheeks + inner + '</svg>';
   }
 
   // ---------- stickers ----------
@@ -228,7 +257,8 @@ import { LocalNotifications } from '@capacitor/local-notifications';
       return '<button data-action="remove-sticker" data-i="' + i + '" aria-label="Remove ' + (s ? s.name : '') + ' sticker">' + stickerSvg(id, 30) + '</button>';
     }).join('');
   }
-  function moodColor(en) { return en && MOOD[en.mood] ? MOOD[en.mood].color : 'var(--accent-soft)'; }
+  function moodHex(id) { return MOOD[id] ? MOOD[id].color : 'var(--accent-soft)'; }
+  function moodColor(en) { return en ? moodHex(en.mood) : 'var(--accent-soft)'; }
 
   // ---------- views ----------
   function onboarding() {
@@ -302,7 +332,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
         (has ? ' style="--mood:' + moodColor(en) + '"' : '') + (future ? ' disabled' : '') +
         ' data-action="open-editor" data-key="' + cell.key + '">' + cell.day + '</button>';
     }).join('');
-    const legend = MOODS.map(function (m) { return '<span><i style="background:' + m.color + '"></i>' + m.label + '</span>'; }).join('');
+    const legend = MOODS.map(function (m) { return '<span><i style="background:' + moodHex(m.id) + '"></i>' + m.label + '</span>'; }).join('');
     return '<div class="screen">' + calModeSwitch() +
       '<div class="cal-head"><button class="round-btn" data-action="cal-prev" aria-label="Previous month">' + icon('back') + '</button>' +
       '<h1>' + esc(title) + '</h1>' +
@@ -330,7 +360,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
     const most = Math.max(1, ...MOODS.map(function (m) { return stats.counts[m.id] || 0; }));
     const bars = MOODS.map(function (m) {
       const n = stats.counts[m.id] || 0;
-      return '<div class="mstat" style="--mood:' + m.color + '">' + face(m.id, 28) +
+      return '<div class="mstat" style="--mood:' + moodHex(m.id) + '">' + face(m.id, 28) +
         '<span class="bar"><i style="width:' + Math.round(n / most * 100) + '%"></i></span><span class="num">' + n + '</span></div>';
     }).join('');
     const body = stats.days
@@ -390,32 +420,51 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 
   function settingsPersonal() {
     const s = state.settings;
+    const isCustom = s.theme === 'custom';
     const modes = [['light', 'Light'], ['dark', 'Dark'], ['system', 'System']].map(function (m) {
-      return '<button data-action="set-mode" data-mode="' + m[0] + '" class="' + (s.mode === m[0] ? 'selected' : '') + '">' + m[1] + '</button>';
+      return '<button data-action="set-mode" data-mode="' + m[0] + '" class="' + (s.mode === m[0] ? 'selected' : '') + '"' + (isCustom ? ' disabled' : '') + '>' + m[1] + '</button>';
     }).join('');
     const themeTiles = Object.keys(THEMES).map(function (id) {
       const t = THEMES[id];
       return '<button class="theme' + (s.theme === id ? ' selected' : '') + '" data-action="set-theme" data-theme="' + id + '">' +
         '<span class="dots">' + t.swatch.map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('') + '</span><b>' + t.name + '</b></button>';
     }).join('') +
-      '<button class="theme' + (s.theme === 'custom' ? ' selected' : '') + '" data-action="set-theme" data-theme="custom">' +
+      '<button class="theme' + (isCustom ? ' selected' : '') + '" data-action="set-theme" data-theme="custom">' +
       '<span class="dots"><i style="background:' + esc(s.custom.bg) + '"></i><i style="background:' + esc(s.custom.card) + '"></i><i style="background:' + esc(s.custom.accent) + '"></i></span><b>Custom</b></button>';
-    const custom = s.theme === 'custom'
+    const colorRow = function (label, key, hex) {
+      return '<div class="color-row"><span>' + label + '</span><button class="swatch" data-action="pick-color" data-key="' + key + '" style="background:' + esc(hex) + '" aria-label="Choose ' + label.toLowerCase() + '"></button></div>';
+    };
+    const custom = isCustom
       ? '<div class="group"><h3 class="section-title">Your colors</h3><div class="card">' +
-        '<label class="color-row"><span>Background</span><input type="color" data-input="c-bg" value="' + esc(s.custom.bg) + '"></label>' +
-        '<label class="color-row"><span>Cards</span><input type="color" data-input="c-card" value="' + esc(s.custom.card) + '"></label>' +
-        '<label class="color-row"><span>Accent</span><input type="color" data-input="c-accent" value="' + esc(s.custom.accent) + '"></label>' +
-        '</div><p class="note">Custom colors replace Light and Dark.</p></div>'
+        colorRow('Background', 'bg', s.custom.bg) + colorRow('Cards', 'card', s.custom.card) + colorRow('Accent', 'accent', s.custom.accent) +
+        colorRow('Font color', 'text', s.custom.text || L.readableText(s.custom.bg)) +
+        '<button class="btn ghost small" data-action="c-text-auto" style="margin-top:6px">' + (s.custom.text ? 'Pick the font color for me' : 'Font color is automatic') + '</button>' +
+        '</div><p class="note">Tap a color to open the color wheel. Custom colors replace Light and Dark.</p></div>'
       : '';
+    const seg = function (action, attr, current, options) {
+      return '<div class="seg">' + options.map(function (o) {
+        return '<button data-action="' + action + '" data-' + attr + '="' + o[0] + '" class="' + (current === o[0] ? 'selected' : '') + '">' + o[1] + '</button>';
+      }).join('') + '</div>';
+    };
+    const look = '<div class="group"><h3 class="section-title">Look</h3><div class="card">' +
+      '<div class="range-row"><span>Card opacity</span><b id="lbl-opacity">' + s.cardOpacity + '%</b></div>' +
+      '<input type="range" data-input="opacity" min="30" max="100" step="5" value="' + s.cardOpacity + '" aria-label="Card opacity">' +
+      '</div><h3 class="section-title">Corners</h3>' + seg('set-round', 'round', s.roundness, [['sharp', 'Sharp'], ['soft', 'Soft'], ['round', 'Round']]) + '</div>';
     const fonts = FONTS.map(function (f) {
       return '<button class="font-opt' + (s.font === f.id ? ' selected' : '') + '" data-action="set-font" data-font="' + f.id + '" style="font-family:' + esc(f.css) + '">' +
         '<b>' + f.name + '</b><small>Dear diary, today was lovely</small></button>';
     }).join('');
+    const text = '<div class="card"><div class="range-row"><span>Entry text size</span><b id="lbl-size">' + s.entrySize + ' px</b></div>' +
+      '<input type="range" data-input="size" min="14" max="24" step="1" value="' + s.entrySize + '" aria-label="Entry text size">' +
+      '<h3 class="section-title" style="margin-top:14px">Line spacing</h3>' + seg('set-spacing', 'spacing', s.lineSpacing, [['tight', 'Tight'], ['normal', 'Normal'], ['roomy', 'Roomy']]) +
+      '<div class="paper sample">Dear diary, today I wrote a few lines and felt calm.</div></div>';
     return '<div class="screen">' + subHeader('Personalisation') +
-      '<div class="group"><h3 class="section-title">Appearance</h3><div class="seg">' + modes + '</div></div>' +
+      '<div class="group"><h3 class="section-title">Appearance</h3><div class="seg' + (isCustom ? ' disabled' : '') + '">' + modes + '</div>' +
+      (isCustom ? '<p class="note">Not used while Custom is on.</p>' : '') + '</div>' +
       '<div class="group"><h3 class="section-title">Theme</h3><div class="themes">' + themeTiles + '</div></div>' +
-      custom +
-      '<div class="group"><h3 class="section-title">Font</h3>' + fonts + '</div></div>';
+      custom + look +
+      '<div class="group"><h3 class="section-title">Font</h3>' + fonts + text + '</div>' +
+      '<button class="btn ghost block" data-action="reset-look">Reset personalisation</button></div>';
   }
 
   function settingsBackup() {
@@ -432,7 +481,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
       '<h1>Diary</h1><p class="ver">Version ' + APP_VERSION + '</p>' +
       '<div class="card" style="text-align:left">' +
       '<p>Diary is a cute, minimal journaling app made for slowing down. Each day you can write a few lines, pick a little face that matches your mood, and see your days fill the calendar with soft colors.</p>' +
-      '<ul><li>Daily entries with a mood picker</li><li>Calendar of your days and a year-in-moods view</li><li>Stickers for your entries</li><li>Optional daily reminder</li><li>Light, dark, system and custom themes</li><li>Entries encrypted with your password</li><li>Everything stays on your phone</li></ul></div>' +
+      '<ul><li>Daily entries with a mood picker</li><li>Calendar of your days and a year-in-moods view</li><li>Stickers for your entries</li><li>Optional daily reminder</li><li>Light, dark, system and custom themes, fonts, text size and transparency</li><li>Entries encrypted with your password</li><li>Everything stays on your phone</li></ul></div>' +
       '<p class="made">Created by <b>Swypia</b></p></div>';
   }
 
@@ -453,6 +502,17 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 
   function editorView() {
     const ed = state.editor;
+    if (!ed.editing) {
+      const m = MOOD[ed.mood];
+      return '<div class="overlay"><div class="overlay-inner">' +
+        '<div class="topbar"><button class="round-btn" data-action="close-editor" aria-label="Back">' + icon('back') + '</button>' +
+        '<h2>' + esc(longDate(L.parseKey(ed.key), true)) + '</h2>' +
+        '<button class="round-btn" data-action="edit-entry" aria-label="Edit entry">' + icon('edit') + '</button></div>' +
+        (m ? '<div class="mood-view">' + face(m.id, 52) + '<span>' + m.label + '</span></div>' : '') +
+        (ed.stickers.length ? '<div class="view-stickers">' + stickerStrip(ed.stickers, 32) + '</div>' : '') +
+        '<div class="paper preview" id="entry-view">' + (ed.text.trim() ? esc(ed.text) : '<span class="empty-txt">No words yet. Tap the pencil to add some.</span>') + '</div>' +
+        '</div></div>';
+    }
     const moods = MOODS.map(function (m) {
       return '<button class="mood' + (ed.mood === m.id ? ' selected' : '') + '" data-action="pick-mood" data-mood="' + m.id + '">' + face(m.id) + '<span>' + m.label + '</span></button>';
     }).join('');
@@ -499,6 +559,85 @@ import { LocalNotifications } from '@capacitor/local-notifications';
       '</form></div>';
   }
 
+  // ---------- color wheel ----------
+  const WHEEL = 220; // size in CSS pixels
+  const PICKER_TITLES = { bg: 'Background', card: 'Cards', accent: 'Accent', text: 'Font color' };
+  let wheelDrag = false;
+
+  function pickerHex() { const k = state.picker; return L.hsvToHex(k.h, k.s, k.v); }
+
+  function pickerView() {
+    const k = state.picker;
+    return '<div class="picker-back" data-action="picker-close"><div class="picker-sheet" role="dialog" aria-label="' + PICKER_TITLES[k.key] + '">' +
+      '<h2>' + PICKER_TITLES[k.key] + '</h2>' +
+      '<div class="wheel" id="wheel"><canvas id="wheel-canvas"></canvas><i class="knob" id="knob"></i></div>' +
+      '<label class="field"><span>Brightness</span><input type="range" id="pk-v" data-input="pk-v" min="0" max="100" value="' + Math.round(k.v * 100) + '"></label>' +
+      '<div class="pk-row"><i class="pk-prev" id="pk-prev"></i><input id="pk-hex" data-input="pk-hex" class="input" maxlength="7" autocomplete="off" spellcheck="false" aria-label="Color code" value="' + pickerHex() + '"></div>' +
+      (k.key === 'text' ? '<button class="btn ghost block" data-action="c-text-auto">Pick it for me</button>' : '') +
+      '<button class="btn block" data-action="picker-close">Done</button></div></div>';
+  }
+
+  // Draws the hue and saturation disc once. Brightness is applied on top with a CSS filter.
+  function drawWheel() {
+    const cv = document.getElementById('wheel-canvas');
+    if (!cv) return;
+    const N = Math.round(WHEEL * Math.min(2, window.devicePixelRatio || 1)), R = N / 2;
+    cv.width = N; cv.height = N;
+    const ctx = cv.getContext('2d');
+    const img = ctx.createImageData(N, N);
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const dx = x + 0.5 - R, dy = y + 0.5 - R, d = Math.sqrt(dx * dx + dy * dy);
+        if (d > R) continue;
+        let h = Math.atan2(dy, dx) * 180 / Math.PI;
+        if (h < 0) h += 360;
+        const c = L.hsvToRgb(h, d / R, 1), i = (y * N + x) * 4;
+        img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2];
+        img.data[i + 3] = Math.round(255 * Math.min(1, R - d)); // soft edge
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  // Moves the dot, preview, brightness and code to match the chosen color. `skip` is the control being used.
+  function pickerSync(skip) {
+    const k = state.picker;
+    if (!k) return;
+    const hex = pickerHex(), R = WHEEL / 2, a = k.h * Math.PI / 180;
+    const el = function (id) { return document.getElementById(id); };
+    if (el('wheel-canvas')) el('wheel-canvas').style.filter = 'brightness(' + k.v + ')';
+    if (el('knob')) { el('knob').style.left = (R + Math.cos(a) * k.s * R) + 'px'; el('knob').style.top = (R + Math.sin(a) * k.s * R) + 'px'; el('knob').style.background = hex; }
+    if (el('pk-prev')) el('pk-prev').style.background = hex;
+    if (el('pk-hex') && skip !== 'pk-hex') el('pk-hex').value = hex;
+    if (el('pk-v') && skip !== 'pk-v') el('pk-v').value = Math.round(k.v * 100);
+  }
+
+  function pickerApply(skip) {
+    state.settings.custom[state.picker.key] = pickerHex();
+    saveSettings(); applyTheme(); pickerSync(skip);
+  }
+
+  function wheelPoint(ev) {
+    const w = document.getElementById('wheel');
+    if (!w || !state.picker) return;
+    const r = w.getBoundingClientRect();
+    const dx = ev.clientX - (r.left + r.width / 2), dy = ev.clientY - (r.top + r.height / 2);
+    let h = Math.atan2(dy, dx) * 180 / Math.PI;
+    if (h < 0) h += 360;
+    state.picker.h = h;
+    state.picker.s = Math.min(1, Math.sqrt(dx * dx + dy * dy) / (r.width / 2));
+    pickerApply();
+  }
+  document.addEventListener('pointerdown', function (ev) {
+    const w = ev.target.closest && ev.target.closest('#wheel');
+    if (!w || !state.picker) return;
+    wheelDrag = true;
+    try { w.setPointerCapture(ev.pointerId); } catch (e) { /* not needed */ }
+    wheelPoint(ev);
+  });
+  document.addEventListener('pointermove', function (ev) { if (wheelDrag) wheelPoint(ev); });
+  ['pointerup', 'pointercancel'].forEach(function (n) { document.addEventListener(n, function () { wheelDrag = false; }); });
+
   // ---------- render ----------
   function render() {
     const s = state.settings;
@@ -511,7 +650,9 @@ import { LocalNotifications } from '@capacitor/local-notifications';
       if (state.editor) html += editorView();
     }
     if (s.name && state.lock) html += lockView();
+    if (state.session && state.picker) html += pickerView();
     app.innerHTML = html;
+    if (state.picker) { drawWheel(); pickerSync(); }
     if (state.enter) app.querySelectorAll('.screen, .overlay').forEach(function (el) { el.classList.add('enter'); });
     state.enter = false;
   }
@@ -519,14 +660,15 @@ import { LocalNotifications } from '@capacitor/local-notifications';
   // ---------- editor ----------
   function openEditor(key) {
     const en = state.entries[key] || {};
-    state.editor = { key: key, mood: en.mood || '', text: en.text || '', stickers: Array.isArray(en.stickers) ? en.stickers.filter(function (id) { return STICKER[id]; }).slice(0, L.MAX_STICKERS) : [], confirmDelete: false };
+    state.editor = { key: key, mood: en.mood || '', text: en.text || '', stickers: Array.isArray(en.stickers) ? en.stickers.filter(function (id) { return STICKER[id]; }).slice(0, L.MAX_STICKERS) : [], confirmDelete: false,
+      editing: !L.hasEntry(state.entries, key) }; // saved days open as a read-only preview
     history.pushState({ diary: 'editor' }, '');
     state.enter = true;
     render();
   }
   function persistEditor() {
     const ed = state.editor;
-    if (!ed) return;
+    if (!ed || !ed.editing) return;
     if (!ed.mood && !ed.text.trim() && !ed.stickers.length) delete state.entries[ed.key];
     else state.entries[ed.key] = { mood: ed.mood, text: ed.text, stickers: ed.stickers, updated: Date.now() };
     saveEntries();
@@ -547,6 +689,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
     state.session = null;
     state.entries = {};
     state.editor = null;
+    state.picker = null;
     state.lock = { mode: 'unlock' };
     render();
   }
@@ -787,7 +930,19 @@ import { LocalNotifications } from '@capacitor/local-notifications';
     },
     'open-editor': function (t) { openEditor(t.dataset.key); },
     'close-editor': function () { history.back(); },
-    'save-entry': function () { persistEditor(); toast('Saved'); history.back(); },
+    'save-entry': function () {
+      persistEditor();
+      const ed = state.editor;
+      if (!L.hasEntry(state.entries, ed.key)) { history.back(); return; } // nothing was written
+      ed.editing = false; ed.confirmDelete = false;
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // closes the keyboard
+      toast('Saved'); window.scrollTo(0, 0); render();
+    },
+    'edit-entry': function () {
+      state.editor.editing = true; render();
+      const ta = document.getElementById('entry-text');
+      if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+    },
     'pick-mood': function (t) {
       const ed = state.editor;
       ed.mood = ed.mood === t.dataset.mood ? '' : t.dataset.mood;
@@ -799,6 +954,31 @@ import { LocalNotifications } from '@capacitor/local-notifications';
       delete state.entries[ed.key]; saveEntries();
       state.editor.mood = ''; state.editor.text = ''; state.editor.stickers = [];
       toast('Entry deleted'); history.back();
+    },
+    'set-round': function (t) { if (ROUNDNESS[t.dataset.round]) { state.settings.roundness = t.dataset.round; saveSettings(); applyTheme(); render(); } },
+    'set-spacing': function (t) { if (LINE_SPACING[t.dataset.spacing]) { state.settings.lineSpacing = t.dataset.spacing; saveSettings(); applyTheme(); render(); } },
+    'c-text-auto': function () {
+      state.settings.custom.text = ''; saveSettings(); applyTheme();
+      if (state.picker && state.picker.key === 'text') { Object.assign(state.picker, L.hexToHsv(L.readableText(state.settings.custom.bg))); pickerSync(); }
+      else render();
+    },
+    'pick-color': function (t) {
+      const key = t.dataset.key, c = state.settings.custom;
+      if (!PICKER_TITLES[key]) return;
+      const hsv = L.hexToHsv(key === 'text' ? (c.text || L.readableText(c.bg)) : c[key]);
+      state.picker = { key: key, h: hsv.h, s: hsv.s, v: hsv.v };
+      history.pushState({ diary: 'picker' }, '');
+      render();
+    },
+    'picker-close': function (t, ev) {
+      if (t.classList.contains('picker-back') && ev.target !== t) return; // a tap inside the sheet is not a tap outside
+      history.back();
+    },
+    'reset-look': function (t) {
+      if (t.dataset.armed !== '1') { t.dataset.armed = '1'; t.textContent = 'Tap again to reset'; return; }
+      const keep = { name: state.settings.name, reminder: state.settings.reminder };
+      state.settings = Object.assign(JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), keep);
+      saveSettings(); applyTheme(); render(); toast('Back to the original look');
     },
     'cal-prev': function () { const c = state.cal; if (state.calMode === 'year') c.y--; else { c.m--; if (c.m < 0) { c.m = 11; c.y--; } } render(); },
     'cal-next': function () { const c = state.cal; if (state.calMode === 'year') c.y++; else { c.m++; if (c.m > 11) { c.m = 0; c.y++; } } render(); },
@@ -862,12 +1042,17 @@ import { LocalNotifications } from '@capacitor/local-notifications';
       if (L.parseTime(t.value)) { s.reminder.time = t.value; saveSettings(); if (s.reminder.enabled) applyReminder(false); }
       return;
     }
-    const map = { 'c-bg': 'bg', 'c-card': 'card', 'c-accent': 'accent' };
-    if (map[kind]) { s.custom[map[kind]] = t.value; saveSettings(); applyTheme(); }
+    const setText = function (id, txt) { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    if (kind === 'pk-v') { if (state.picker) { state.picker.v = clampNum(t.value, 0, 100, 100) / 100; pickerApply('pk-v'); } return; }
+    if (kind === 'pk-hex') { if (state.picker && HEX.test(t.value)) { Object.assign(state.picker, L.hexToHsv(t.value)); pickerApply('pk-hex'); } return; }
+    if (kind === 'opacity') { s.cardOpacity = Math.round(clampNum(t.value, 30, 100, 100)); saveSettings(); applyTheme(); setText('lbl-opacity', s.cardOpacity + '%'); return; }
+    if (kind === 'size') { s.entrySize = Math.round(clampNum(t.value, 14, 24, 17)); saveSettings(); applyTheme(); setText('lbl-size', s.entrySize + ' px'); return; }
+
   });
 
   // Phone back button / swipe: close the editor or settings page, saving first
   window.addEventListener('popstate', function () {
+    if (state.picker) { state.picker = null; render(); return; }
     if (state.editor) { persistEditor(); state.editor = null; render(); return; }
     if (state.sub) { state.sub = null; state.enter = true; render(); }
   });

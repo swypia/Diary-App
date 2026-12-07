@@ -89,6 +89,27 @@
     }).join('');
   }
 
+  // Color wheel maths. h is 0-360, s and v are 0-1.
+  function hsvToRgb(h, s, v) {
+    h = ((h % 360) + 360) % 360;
+    var c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c, r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; } else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; } else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+    return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
+  }
+  function hsvToHex(h, s, v) { var c = hsvToRgb(h, s, v); return rgbToHex(c[0], c[1], c[2]); }
+  function hexToHsv(hex) {
+    var c = hexToRgb(hex).map(function (n) { return n / 255; });
+    var r = c[0], g = c[1], b = c[2], max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, h = 0;
+    if (d) {
+      if (max === r) h = 60 * (((g - b) / d) % 6);
+      else if (max === g) h = 60 * ((b - r) / d + 2);
+      else h = 60 * ((r - g) / d + 4);
+    }
+    if (h < 0) h += 360;
+    return { h: h, s: max ? d / max : 0, v: max };
+  }
+
   // t = 0 gives a, t = 1 gives b
   function mix(a, b, t) {
     var A = hexToRgb(a), B = hexToRgb(b);
@@ -109,8 +130,8 @@
   }
 
   // Builds the full set of color variables for the "Custom" theme from three picked colors
-  function customPalette(bg, card, accent) {
-    var text = readableText(bg);
+  function customPalette(bg, card, accent, textColor) {
+    var text = textColor || readableText(bg);
     return {
       bg: bg,
       surface: card,
@@ -202,6 +223,7 @@
   }
 
   return {
+    hsvToRgb: hsvToRgb, hsvToHex: hsvToHex, hexToHsv: hexToHsv,
     MAX_STICKERS: 8, yearStats: yearStats, parseTime: parseTime,
     MIN_PASSWORD: MIN_PASSWORD, newSession: newSession, seal: seal, open: open, isVault: isVault,
     dateKey: dateKey, parseKey: parseKey, greetingFor: greetingFor, monthGrid: monthGrid,

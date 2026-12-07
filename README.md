@@ -12,14 +12,14 @@ Diary is a cute, minimal journal for Android. Write a few lines, pick a little f
 
 ## What you can do
 
-- **Write a page for each day** on a lined page. Pick one of five mood faces (happy, calm, okay, sad, upset). Even a mood with no words counts as an entry.
+- **Write a page for each day** on a lined page. Pick one of five mood faces (happy, calm, okay, sad, upset). Even a mood with no words counts as an entry. Saved days open as a read-only preview, so a stray tap never starts editing or opens the keyboard. Tap the pencil to change one.
 - **See your month at a glance.** Every day you wrote is colored by your mood.
 - **Look back over the whole year.** The Year view shows all twelve months in color, plus how many days you wrote, your best streak, and a count of each mood.
 - **Decorate your days.** Add up to 8 little stickers (stars, hearts, flowers and more) to any day. They are saved with your entry, so they are encrypted too.
 - **Get a gentle reminder.** Turn on a daily notification and pick the time. It never shows what you wrote, and it may arrive a few minutes late.
 - **Get a friendly hello.** Diary greets you by name, from good morning to good night, and keeps count of your entries and day streak.
 - **Lock it with a password.** Your entries are encrypted, and Diary locks when you switch to another app.
-- **Make it yours.** Light, dark or follow your phone. Pastel Pink, Blue or Violet, or pick your own colors. Choose from five fonts.
+- **Make it yours.** Light, dark or follow your phone. Pastel Pink, Blue or Violet, or pick your own colors with a color wheel, including the font color. Choose from ten fonts, set the text size and line spacing, make cards see-through, round or square the corners, and pick the color of each mood circle. Fonts come from your phone, so they can look a little different on each one.
 - **Back up your diary.** Save a backup file anywhere you like, and restore it on a new phone.
 
 ## Install on your phone

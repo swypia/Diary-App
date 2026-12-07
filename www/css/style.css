@@ -93,7 +93,7 @@ svg { display: block; }
 .mood svg { width: 46px; height: 46px; transition: transform 0.15s ease; }
 .mood.selected { background: var(--accent-soft); color: var(--text); }
 .mood.selected svg { transform: scale(1.12); }
-.paper { width: 100%; flex: 1; min-height: 300px; resize: none; border: 0; outline: none; border-radius: var(--radius); background-color: var(--surface); box-shadow: var(--shadow); padding: 20px 20px 24px; font-size: 17px; line-height: 32px; background-image: repeating-linear-gradient(transparent, transparent 31px, var(--border) 31px, var(--border) 32px); background-attachment: local; }
+.paper { width: 100%; flex: 1; min-height: 300px; resize: none; border: 0; outline: none; border-radius: var(--radius); background-color: var(--surface); box-shadow: var(--shadow); padding: 20px 20px 24px; font-size: var(--entry-size, 17px); line-height: var(--lh, 32px); background-image: repeating-linear-gradient(transparent, transparent calc(var(--lh, 32px) - 1px), var(--border) calc(var(--lh, 32px) - 1px), var(--border) var(--lh, 32px)); background-attachment: local; }
 .paper::placeholder { color: var(--muted); }
 .editor-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; gap: 10px; }
 
@@ -204,3 +204,30 @@ svg { display: block; }
 .placed button { width: 40px; height: 40px; border-radius: 14px; background: var(--accent-soft); display: grid; place-items: center; }
 .stk-strip { display: flex; gap: 3px; margin-top: 4px; flex-wrap: wrap; }
 .color-row input[type="time"] { border: 0; background: var(--accent-soft); border-radius: 12px; padding: 8px 10px; }
+
+/* ---------- preview, personalisation ---------- */
+.paper.preview { overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.empty-txt { color: var(--muted); }
+.mood-view { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; font-weight: 600; }
+.view-stickers { margin: 0 0 14px; }
+.seg.disabled { opacity: 0.4; filter: grayscale(1) blur(1px); pointer-events: none; }
+.seg button:disabled { cursor: default; }
+.range-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.paper.sample { min-height: 96px; flex: none; margin-top: 14px; box-shadow: none; background-color: var(--accent-soft); }
+
+/* ---------- color wheel ---------- */
+.swatch { width: 54px; height: 36px; border-radius: 12px; box-shadow: 0 0 0 2px var(--border); }
+.picker-back { position: fixed; inset: 0; background: rgba(40, 20, 50, 0.4); z-index: 55; display: flex; align-items: flex-end; justify-content: center; }
+.picker-sheet { width: min(520px, 100%); background: #FFFFFF; color: #4A3B52; border-radius: 28px 28px 0 0; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); display: grid; gap: 12px; max-height: 94vh; overflow-y: auto; }
+.picker-sheet h2 { text-align: center; font-size: 18px; }
+.wheel { position: relative; width: 220px; height: 220px; margin: 4px auto; touch-action: none; border-radius: 50%; box-shadow: var(--shadow); }
+.wheel canvas { width: 220px; height: 220px; display: block; border-radius: 50%; }
+.knob { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3); pointer-events: none; }
+.pk-row { display: flex; gap: 12px; align-items: center; }
+.pk-prev { width: 46px; height: 46px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px var(--border); display: block; }
+/* the sheet keeps its own colors so it stays readable while you change the app's colors */
+.picker-sheet .field span { color: #7A6A82; }
+.picker-sheet .input { background: #F6F1F8; color: #4A3B52; box-shadow: none; }
+.picker-sheet .btn.ghost { background: #F6F1F8; color: #4A3B52; }
+.pk-prev { box-shadow: 0 0 0 2px #E4D9EA; }

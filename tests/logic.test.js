@@ -91,3 +91,27 @@ const pal = L.customPalette('#FFF5F8', '#FFFFFF', '#FF8FB1');
   ['24:00', '7:05', '12:60', '', 'abc'].forEach((bad) => assert.strictEqual(L.parseTime(bad), null));
   console.log('All year, sticker and reminder tests passed');
 })();
+
+// custom font color
+(() => {
+  const assert = require('assert');
+  const L = require('../www/js/logic.js');
+  assert.strictEqual(L.customPalette('#ffffff', '#ffffff', '#ff8fb1', '#112233').text, '#112233');
+  assert.strictEqual(L.customPalette('#ffffff', '#ffffff', '#ff8fb1').text, L.readableText('#ffffff'));
+  console.log('Custom font color tests passed');
+})();
+
+// color wheel maths
+(() => {
+  const assert = require('assert');
+  const L = require('../www/js/logic.js');
+  ['#ff8fb1', '#000000', '#ffffff', '#5b4560', '#00ff00', '#4a3b52', '#f5ecfa', '#123456'].forEach((hex) => {
+    const c = L.hexToHsv(hex);
+    assert.strictEqual(L.hsvToHex(c.h, c.s, c.v), hex, hex);
+  });
+  assert.strictEqual(L.hsvToHex(0, 1, 1), '#ff0000');
+  assert.strictEqual(L.hsvToHex(120, 1, 1), '#00ff00');
+  assert.strictEqual(L.hsvToHex(240, 1, 0.5), '#000080');
+  assert.strictEqual(L.hsvToHex(200, 0, 1), '#ffffff');
+  console.log('Color wheel tests passed');
+})();
