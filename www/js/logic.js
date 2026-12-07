@@ -128,7 +128,58 @@
     return Promise.resolve('f' + h.toString(16));
   }
 
+  // ---- encryption (AES-256-GCM, key derived from the password with PBKDF2) ----
+  var ITERATIONS = 600000;
+  var MIN_PASSWORD = 8;
+
+  function fromHex(hex) {
+    return new Uint8Array((hex.match(/../g) || []).map(function (h) { return parseInt(h, 16); }));
+  }
+
+  function deriveKey(password, salt, iterations) {
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(password.normalize('NFC')), 'PBKDF2', false, ['deriveKey'])
+      .then(function (base) {
+        return crypto.subtle.deriveKey(
+          { name: 'PBKDF2', hash: 'SHA-256', salt: fromHex(salt), iterations: iterations },
+          base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+      });
+  }
+
+  // A "session" holds the key while the diary is unlocked. The password itself is never kept.
+  function newSession(password) {
+    var salt = newSalt();
+    return deriveKey(password, salt, ITERATIONS).then(function (key) {
+      return { key: key, salt: salt, iterations: ITERATIONS };
+    });
+  }
+
+  function seal(session, value) {
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var data = new TextEncoder().encode(JSON.stringify(value));
+    return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, session.key, data).then(function (buf) {
+      return { v: 1, salt: session.salt, iterations: session.iterations, iv: toHex(iv), data: toHex(new Uint8Array(buf)) };
+    });
+  }
+
+  function isVault(v) {
+    return !!(v && v.v === 1 && typeof v.salt === 'string' && typeof v.iv === 'string' &&
+      typeof v.data === 'string' && v.iterations > 0 && v.iterations <= 5000000);
+  }
+
+  // Rejects if the password is wrong or the data was changed
+  function open(vault, password) {
+    return deriveKey(password, vault.salt, vault.iterations).then(function (key) {
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromHex(vault.iv) }, key, fromHex(vault.data)).then(function (buf) {
+        return {
+          session: { key: key, salt: vault.salt, iterations: vault.iterations },
+          value: JSON.parse(new TextDecoder().decode(buf))
+        };
+      });
+    });
+  }
+
   return {
+    MIN_PASSWORD: MIN_PASSWORD, newSession: newSession, seal: seal, open: open, isVault: isVault,
     dateKey: dateKey, parseKey: parseKey, greetingFor: greetingFor, monthGrid: monthGrid,
     hasEntry: hasEntry, streak: streak, hexToRgb: hexToRgb, mix: mix, luminance: luminance,
     readableText: readableText, customPalette: customPalette, newSalt: newSalt, hashPin: hashPin

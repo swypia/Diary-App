@@ -51,6 +51,9 @@ jobs:
       - name: Copy the app into Android
         run: npx cap sync android
 
+      - name: Turn off cloud backup, screenshots, and set the APK version
+        run: node scripts/harden-android.js
+
       - name: Decide release or debug
         id: mode
         run: |

@@ -15,7 +15,7 @@ Diary is a cute, minimal journal for Android. Write a few lines, pick a little f
 - **Write a page for each day** on a lined page. Pick one of five mood faces (happy, calm, okay, sad, upset). Even a mood with no words counts as an entry.
 - **See your month at a glance.** Every day you wrote is colored by your mood.
 - **Get a friendly hello.** Diary greets you by name, from good morning to good night, and keeps count of your entries and day streak.
-- **Lock it with a passcode.** Choose a 4-digit code. Diary also hides itself when you switch to another app.
+- **Lock it with a password.** Your entries are encrypted, and Diary locks when you switch to another app.
 - **Make it yours.** Light, dark or follow your phone. Pastel Pink, Blue or Violet, or pick your own colors. Choose from five fonts.
 - **Back up your diary.** Save a backup file anywhere you like, and restore it on a new phone.
 
@@ -41,16 +41,18 @@ Your entries live only on your phone, so if you uninstall Diary or lose the phon
 ## Your privacy
 
 - Your entries are stored on your device. Diary does not upload anything and has no accounts.
-- **The passcode is a lock, not encryption.** It keeps other people out of the app, but your entries are not scrambled. A forgotten passcode cannot be recovered.
-- **Backup files are not encrypted either.** They hold your entries, moods, settings and passcode record as plain text. Keep them somewhere private.
+- **Your entries are encrypted** (AES-256) with your password, which is never saved. A forgotten password cannot be recovered.
+- **Backup files keep entries encrypted too.** Your name and theme are not encrypted. Backups made with version 1.0.0 are plain text, so delete them once you have a new one.
+- Diary is left out of Android's cloud backup and blocks screenshots.
+- Encryption is only as strong as your password, so avoid short or common ones.
 
 ## Questions
 
 **Is Diary free?**
 Yes. It is free and open source under the MIT License.
 
-**I forgot my passcode. What now?**
-There is no way to recover it, and a backup brings the same passcode back when you restore it. The only way out is to uninstall and reinstall Diary, which starts you fresh and deletes the entries on that phone. Pick a code you will remember.
+**I forgot my password. What now?**
+There is no way to recover it. Uninstalling and reinstalling Diary starts you fresh. An old backup still needs the password you had when you made it.
 
 **Why does Android warn me when I install?**
 Android shows this for any app that does not come from an app store. Allowing the install from the source you downloaded from is normal.

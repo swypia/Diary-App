@@ -60,7 +60,7 @@ Then open `www/index.html`, ideally in a phone-sized window.
 ## Tests
 
 ```bash
-npm test      # checks the dates, greetings, colors and passcode logic
+npm test      # checks the dates, greetings, colors and encryption logic
 ```
 
 Needs Node 22 or newer.

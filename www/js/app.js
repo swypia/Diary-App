@@ -11,8 +11,8 @@ import { Capacitor } from '@capacitor/core';
   const toastEl = document.getElementById('toast');
   const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : { matches: false };
 
-  const KEYS = { settings: 'diary.settings', entries: 'diary.entries', pin: 'diary.pin' };
-  const APP_VERSION = '1.0.0';
+  const KEYS = { settings: 'diary.settings', entries: 'diary.entries', pin: 'diary.pin', vault: 'diary.vault' };
+  const APP_VERSION = '1.1.0';
 
   // ---------- data tables ----------
   const MOODS = [
@@ -53,7 +53,7 @@ import { Capacitor } from '@capacitor/core';
   };
 
   const DEFAULT_SETTINGS = {
-    name: '', mode: 'system', theme: 'pink', font: 'soft', pinEnabled: false,
+    name: '', mode: 'system', theme: 'pink', font: 'soft',
     custom: { bg: '#FFF4F8', card: '#FFFFFF', accent: '#FF8FB1' }
   };
 
@@ -69,17 +69,29 @@ import { Capacitor } from '@capacitor/core';
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* storage full or blocked */ }
   }
   function saveSettings() { store(KEYS.settings, state.settings); }
-  function saveEntries() { store(KEYS.entries, state.entries); }
+
+  // Entries are only ever written encrypted. Writes are queued so an older one can't overwrite a newer one.
+  let writing = Promise.resolve();
+  function saveEntries() {
+    const session = state.session;
+    if (!session) return writing;
+    const snapshot = JSON.parse(JSON.stringify(state.entries));
+    writing = writing.then(async function () {
+      localStorage.setItem(KEYS.vault, JSON.stringify(await L.seal(session, snapshot)));
+    }).catch(function () { toast('Could not save. Your phone storage may be full.'); });
+    return writing;
+  }
 
   const now0 = new Date();
   const state = {
     settings: Object.assign({}, DEFAULT_SETTINGS, load(KEYS.settings, {})),
-    entries: load(KEYS.entries, {}),
+    entries: {},          // filled only while unlocked
+    session: null,
     view: 'home',
     sub: null,
     cal: { y: now0.getFullYear(), m: now0.getMonth() },
     editor: null,
-    pin: null,
+    lock: null,
     enter: false
   };
   state.settings.custom = Object.assign({}, DEFAULT_SETTINGS.custom, state.settings.custom);
@@ -261,7 +273,7 @@ import { Capacitor } from '@capacitor/core';
     const initial = esc((s.name || '?').trim().charAt(0).toUpperCase());
     return '<div class="screen"><h1 class="page-title">Settings</h1>' +
       '<div class="profile"><div class="avatar">' + initial + '</div><div><h2>' + esc(s.name) + '</h2><p>Your personal diary</p></div></div>' +
-      listRow('general', 'user', 'General', 'Profile and passcode') +
+      listRow('general', 'user', 'General', 'Profile and password') +
       listRow('personal', 'palette', 'Personalisation', 'Theme, colors and font') +
       listRow('backup', 'calendar', 'Backup & restore', 'Save or restore your diary') +
       listRow('about', 'info', 'About', 'About Diary') + '</div>';
@@ -279,9 +291,9 @@ import { Capacitor } from '@capacitor/core';
       '<label class="field"><span>Name</span><input class="input" data-input="name" maxlength="30" value="' + esc(s.name) + '" autocomplete="off"></label>' +
       '</div></div>' +
       '<div class="group"><h3 class="section-title">Privacy</h3>' +
-      '<div class="list-row" style="cursor:default"><span class="grow"><b>Passcode lock</b><small>Ask for a 4-digit code when Diary opens</small></span>' +
-      '<label class="switch"><input type="checkbox" data-action="toggle-pin"' + (s.pinEnabled ? ' checked' : '') + ' aria-label="Passcode lock"><span></span></label></div>' +
-      (s.pinEnabled ? '<button class="btn ghost block" data-action="change-pin">Change passcode</button>' : '') +
+      '<p class="note">Your entries are encrypted with your password. A forgotten password cannot be recovered.</p>' +
+      '<button class="btn ghost block" data-action="change-password">Change password</button>' +
+      '<button class="btn block" data-action="lock-now" style="margin-top:10px">Lock now</button>' +
       '</div></div>';
   }
 
@@ -320,8 +332,7 @@ import { Capacitor } from '@capacitor/core';
       '<div class="group"><p class="note">Create a backup file, then choose where to save it. On Android, use the share sheet and select a destination app. Diary does not upload backups.</p>' +
       '<div class="card"><button class="btn block" data-action="backup-export">Create backup</button>' +
       '<button class="btn ghost block" data-action="backup-import" style="margin-top:10px">Restore backup</button>' +
-      '<input id="backup-file" type="file" accept="*/*" hidden>' +
-      '</div><p class="note">A backup contains your diary entries, moods, settings, and passcode lock record. Keep the file somewhere private. Restoring replaces the current diary data after confirmation.</p></div></div>';
+      '</div><p class="note">Your entries and moods are encrypted in the backup. You need the password you had when you made it. Your name and theme are not encrypted. Restoring replaces the current diary data after confirmation.</p></div></div>';
   }
 
   function settingsAbout() {
@@ -330,7 +341,7 @@ import { Capacitor } from '@capacitor/core';
       '<h1>Diary</h1><p class="ver">Version ' + APP_VERSION + '</p>' +
       '<div class="card" style="text-align:left">' +
       '<p>Diary is a cute, minimal journaling app made for slowing down. Each day you can write a few lines, pick a little face that matches your mood, and see your days fill the calendar with soft colors.</p>' +
-      '<ul><li>Daily entries with a mood picker</li><li>Calendar of your days</li><li>Light, dark, system and custom themes</li><li>Optional passcode lock</li><li>Everything stays on your phone</li></ul></div>' +
+      '<ul><li>Daily entries with a mood picker</li><li>Calendar of your days</li><li>Light, dark, system and custom themes</li><li>Entries encrypted with your password</li><li>Everything stays on your phone</li></ul></div>' +
       '<p class="made">Created by <b>Swypia</b></p></div>';
   }
 
@@ -365,26 +376,32 @@ import { Capacitor } from '@capacitor/core';
       '</div></div></div>';
   }
 
-  function pinView() {
-    const p = state.pin;
+  function lockView() {
+    const k = state.lock;
     const titles = {
-      unlock: 'Enter your passcode', set: 'Create a passcode', confirm: 'Confirm your passcode',
-      disable: 'Enter passcode to turn off', 'verify-change': 'Enter your current passcode'
+      unlock: 'Enter your password', create: 'Protect your diary',
+      change: 'Change your password', oldpin: 'Enter your old passcode'
     };
-    const dots = [0, 1, 2, 3].map(function (i) { return '<i class="' + (i < p.buf.length ? 'on' : '') + '"></i>'; }).join('');
-    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(function (d) {
-      return '<button class="key" data-action="pin-digit" data-digit="' + d + '">' + d + '</button>';
-    }).join('') + '<span class="key blank"></span>' +
-      '<button class="key" data-action="pin-digit" data-digit="0">0</button>' +
-      '<button class="key" data-action="pin-back" aria-label="Delete digit">⌫</button>';
-    const defaultMsg = p.mode === 'set' ? 'There is no way to recover a forgotten passcode, so pick one you will remember.' : '';
-    return '<div class="overlay" style="z-index:60"><div class="overlay-inner pin">' +
-      '<img src="assets/logo.svg" alt=""><h2>' + titles[p.mode] + '</h2>' +
-      '<p class="msg">' + esc(p.msg || defaultMsg) + '</p>' +
-      '<div class="pin-dots' + (p.error ? ' shake' : '') + '">' + dots + '</div>' +
-      '<div class="keypad">' + keys + '</div>' +
-      (p.mode !== 'unlock' ? '<button class="cancel" data-action="pin-cancel">Cancel</button>' : '') +
-      '</div></div>';
+    function field(id, label) {
+      return '<label class="field"><span>' + label + '</span><input id="' + id + '" class="input" type="password" autocomplete="off"' +
+        (id === 'pw-old' ? ' inputmode="numeric" maxlength="4"' : '') + '></label>';
+    }
+    let fields = '';
+    if (k.mode === 'unlock') fields = field('pw', 'Password');
+    if (k.mode === 'oldpin') fields = field('pw-old', '4-digit passcode');
+    if (k.mode === 'change') fields = field('pw-current', 'Current password');
+    if (k.mode === 'create' || k.mode === 'change') fields += field('pw', 'New password') + field('pw-again', 'Type it again');
+    const intro = k.mode === 'create'
+      ? 'Your password encrypts everything you write. Use at least ' + L.MIN_PASSWORD + ' characters. <b>If you forget it, nobody can get your diary back.</b>'
+      : '';
+    return '<div class="overlay" style="z-index:60"><form class="overlay-inner welcome" id="lock-form">' +
+      '<img src="assets/logo.svg" alt=""><h2>' + titles[k.mode] + '</h2>' +
+      (intro ? '<p>' + intro + '</p>' : '') + fields +
+      '<p class="hint" id="lock-hint" role="alert"></p>' +
+      '<button class="btn block" type="submit">' + (k.mode === 'unlock' ? 'Unlock' : 'Continue') + '</button>' +
+      (k.mode === 'change' ? '<button class="btn ghost block" type="button" data-action="lock-cancel">Cancel</button>' : '') +
+      (k.mode === 'unlock' || k.mode === 'create' ? '<button class="btn ghost block" type="button" data-action="backup-import" style="margin-top:10px">Restore backup</button>' : '') +
+      '</form></div>';
   }
 
   // ---------- render ----------
@@ -393,18 +410,15 @@ import { Capacitor } from '@capacitor/core';
     let html = '';
     if (!s.name) {
       html = onboarding();
-    } else if (state.pin && state.pin.mode === 'unlock') {
-      html = '';
-    } else {
+    } else if (state.session) {
       html = state.view === 'calendar' ? calendarView() : state.view === 'settings' ? settingsView() : homeView();
       html += tabBar();
       if (state.editor) html += editorView();
     }
-    if (state.pin) html += pinView();
+    if (s.name && state.lock) html += lockView();
     app.innerHTML = html;
     if (state.enter) app.querySelectorAll('.screen, .overlay').forEach(function (el) { el.classList.add('enter'); });
     state.enter = false;
-    if (state.pin) state.pin.error = false;
   }
 
   // ---------- editor ----------
@@ -423,78 +437,109 @@ import { Capacitor } from '@capacitor/core';
     saveEntries();
   }
 
-  // ---------- passcode ----------
-  function openPin(mode) {
-    state.pin = { mode: mode, buf: '', first: '', msg: '', error: false, busy: false };
-    state.enter = true;
-    render();
-  }
-  async function verifyPin(pin) {
-    const rec = load(KEYS.pin, null);
-    if (!rec || !rec.salt) return false;
-    return (await L.hashPin(pin, rec.salt)) === rec.hash;
-  }
-  async function storePin(pin) {
-    const salt = L.newSalt();
-    store(KEYS.pin, { salt: salt, hash: await L.hashPin(pin, salt) });
-  }
-  function pinFail(p, msg) { p.buf = ''; p.msg = msg; p.error = true; }
+  // ---------- lock, unlock, password ----------
+  function vaultRecord() { return load(KEYS.vault, null); }
 
-  async function onPinDigit(d) {
-    const p = state.pin;
-    if (!p || p.busy || p.buf.length >= 4) return;
-    p.buf += d;
-    if (p.buf.length < 4) { render(); return; }
+  function startLock() {
+    if (vaultRecord()) return { mode: 'unlock' };
+    return { mode: load(KEYS.pin, null) ? 'oldpin' : 'create' }; // version 1.0.0 data
+  }
+
+  // Forget the key and the readable entries
+  function lockNow() {
+    if (!state.session) return;
+    persistEditor();
+    state.session = null;
+    state.entries = {};
+    state.editor = null;
+    state.lock = { mode: 'unlock' };
     render();
-    p.busy = true;
-    const pin = p.buf;
+  }
+
+  // Encrypt, check the result opens again, and only then remove any unencrypted copy
+  async function setPassword(password, entries) {
+    const session = await L.newSession(password);
+    const vault = await L.seal(session, entries);
+    await L.open(vault, password);
+    localStorage.setItem(KEYS.vault, JSON.stringify(vault));
+    localStorage.removeItem(KEYS.entries);
+    localStorage.removeItem(KEYS.pin);
+    delete state.settings.pinEnabled; saveSettings();
+    return session;
+  }
+
+  let busy = false;
+  async function submitLock() {
+    const k = state.lock;
+    if (!k || busy) return;
+    const val = function (id) { const el = document.getElementById(id); return el ? el.value : ''; };
+    const say = function (msg) { const el = document.getElementById('lock-hint'); if (el) el.textContent = msg; };
+    const pw = val('pw');
+    busy = true;
     try {
-      if (p.mode === 'unlock') {
-        if (await verifyPin(pin)) state.pin = null; else pinFail(p, 'Not quite. Try again.');
-      } else if (p.mode === 'disable') {
-        if (await verifyPin(pin)) {
-          state.settings.pinEnabled = false; saveSettings();
-          try { localStorage.removeItem(KEYS.pin); } catch (e) { /* ignore */ }
-          state.pin = null; toast('Passcode turned off');
-        } else pinFail(p, 'Not quite. Try again.');
-      } else if (p.mode === 'verify-change') {
-        if (await verifyPin(pin)) { p.mode = 'set'; p.buf = ''; p.msg = ''; } else pinFail(p, 'Not quite. Try again.');
-      } else if (p.mode === 'set') {
-        p.first = pin; p.mode = 'confirm'; p.buf = ''; p.msg = '';
-      } else if (p.mode === 'confirm') {
-        if (pin === p.first) {
-          await storePin(pin);
-          state.settings.pinEnabled = true; saveSettings();
-          state.pin = null; toast('Passcode is on');
-        } else { p.mode = 'set'; p.first = ''; pinFail(p, 'Those did not match. Start again.'); }
+      if (k.mode === 'oldpin') {
+        const rec = load(KEYS.pin, null);
+        if ((await L.hashPin(val('pw-old'), rec.salt)) !== rec.hash) { say('Not quite. Try again.'); return; }
+        state.lock = { mode: 'create' };
+      } else if (k.mode === 'unlock') {
+        say('Unlocking…');
+        let result;
+        try { result = await L.open(vaultRecord(), pw); } catch (e) { say('Not quite. Try again.'); return; }
+        if (document.hidden) return;
+        state.session = result.session;
+        state.entries = result.value;
+        state.lock = null;
+      } else {
+        if (pw.length < L.MIN_PASSWORD) { say('Use at least ' + L.MIN_PASSWORD + ' characters.'); return; }
+        if (pw !== val('pw-again')) { say('Those did not match.'); return; }
+        say('Encrypting…');
+        if (k.mode === 'change') {
+          await writing;
+          try { await L.open(vaultRecord(), val('pw-current')); } catch (e) { say('Current password is wrong.'); return; }
+          const session = await setPassword(pw, state.entries);
+          if (state.session) state.session = session; // stay locked if the app was left meanwhile
+          else return;
+          toast('Password changed');
+        } else {
+          const entries = load(KEYS.entries, {});
+          const session = await setPassword(pw, entries);
+          if (document.hidden) { state.lock = { mode: 'unlock' }; render(); return; }
+          state.session = session;
+          state.entries = entries;
+        }
+        state.lock = null;
       }
-    } finally { p.busy = false; }
-    render();
+      state.enter = true;
+      render();
+    } catch (e) {
+      say('Something went wrong. Nothing was deleted.');
+    } finally { busy = false; }
   }
 
-  // Lock again when the app goes to the background, so the screen is hidden in the app switcher
+  document.addEventListener('submit', function (ev) {
+    if (ev.target.id === 'lock-form') { ev.preventDefault(); submitLock(); }
+  });
+
+  // Lock when the app goes to the background
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden && state.settings.pinEnabled && !state.pin) {
-      persistEditor();
-      openPin('unlock');
-    }
+    if (document.hidden) lockNow();
   });
 
   // ---------- backup and restore ----------
   function backupPayload() {
     return {
       format: 'diary-backup',
-      version: 1,
+      version: 2,
       createdAt: new Date().toISOString(),
       data: {
         settings: localStorage.getItem(KEYS.settings),
-        entries: localStorage.getItem(KEYS.entries),
-        pin: localStorage.getItem(KEYS.pin)
+        vault: localStorage.getItem(KEYS.vault)
       }
     };
   }
 
   async function exportBackup() {
+    await writing;
     const payload = backupPayload();
     const filename = 'Diary-backup-' + L.dateKey(new Date()) + '.diarybackup';
     const json = JSON.stringify(payload, null, 2);
@@ -559,15 +604,16 @@ import { Capacitor } from '@capacitor/core';
     toast('Download requested. If it does not appear, try opening Diary in your browser.');
   }
 
+  // Accepts encrypted (version 2) backups and old unencrypted (version 1) ones
   function validBackup(payload) {
-    if (!payload || payload.format !== 'diary-backup' || payload.version !== 1 || !payload.data) return false;
+    if (!payload || payload.format !== 'diary-backup' || !payload.data) return false;
     const d = payload.data;
-    if (typeof d.settings !== 'string' || typeof d.entries !== 'string') return false;
+    const isObject = function (v) { return !!v && typeof v === 'object' && !Array.isArray(v); };
     try {
-      const settings = JSON.parse(d.settings);
-      const entries = JSON.parse(d.entries);
-      if (!settings || typeof settings !== 'object' || !entries || typeof entries !== 'object' || Array.isArray(entries)) return false;
-      if (d.pin !== null && d.pin !== undefined) {
+      if (!isObject(JSON.parse(d.settings))) return false;
+      if (payload.version === 2) return L.isVault(JSON.parse(d.vault));
+      if (payload.version !== 1 || !isObject(JSON.parse(d.entries))) return false;
+      if (d.pin) {
         const pin = JSON.parse(d.pin);
         if (!pin || typeof pin.salt !== 'string' || typeof pin.hash !== 'string') return false;
       }
@@ -581,11 +627,15 @@ import { Capacitor } from '@capacitor/core';
       const payload = JSON.parse(await file.text());
       if (!validBackup(payload)) { toast('That backup file is not valid'); return; }
       if (!window.confirm('Restore this backup? Your current diary entries and settings will be replaced. This cannot be undone.')) return;
-      localStorage.setItem(KEYS.settings, payload.data.settings);
-      localStorage.setItem(KEYS.entries, payload.data.entries);
-      if (payload.data.pin) localStorage.setItem(KEYS.pin, payload.data.pin);
-      else localStorage.removeItem(KEYS.pin);
-      toast('Backup restored. Restart Diary to apply all settings.');
+      await writing;
+      state.session = null; // nothing may overwrite the restored data
+      const d = payload.data;
+      const put = function (key, value) { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); };
+      put(KEYS.settings, d.settings);
+      put(KEYS.vault, payload.version === 2 ? d.vault : null);
+      put(KEYS.entries, payload.version === 1 ? d.entries : null);
+      put(KEYS.pin, payload.version === 1 ? d.pin : null);
+      toast('Backup restored');
       window.setTimeout(function () { window.location.reload(); }, 900);
     } catch (e) {
       toast('Could not read this backup file');
@@ -598,6 +648,7 @@ import { Capacitor } from '@capacitor/core';
       const name = document.getElementById('ob-name').value.trim();
       if (!name) { document.getElementById('ob-hint').textContent = 'Please tell me your name first.'; return; }
       state.settings.name = name; delete state.settings.username; saveSettings();
+      state.lock = startLock();
       render();
     },
     nav: function (t) {
@@ -630,14 +681,9 @@ import { Capacitor } from '@capacitor/core';
     'set-mode': function (t) { state.settings.mode = t.dataset.mode; saveSettings(); applyTheme(); render(); },
     'set-theme': function (t) { state.settings.theme = t.dataset.theme; saveSettings(); applyTheme(); render(); },
     'set-font': function (t) { state.settings.font = t.dataset.font; saveSettings(); applyTheme(); render(); },
-    'toggle-pin': function (t, ev) {
-      ev.preventDefault();
-      openPin(state.settings.pinEnabled ? 'disable' : 'set');
-    },
-    'change-pin': function () { openPin('verify-change'); },
-    'pin-digit': function (t) { onPinDigit(t.dataset.digit); },
-    'pin-back': function () { if (state.pin && !state.pin.busy) { state.pin.buf = state.pin.buf.slice(0, -1); render(); } },
-    'pin-cancel': function () { state.pin = null; render(); }
+    'change-password': function () { state.lock = { mode: 'change' }; state.enter = true; render(); },
+    'lock-now': function () { lockNow(); },
+    'lock-cancel': function () { state.lock = null; render(); }
   };
 
   document.addEventListener('click', function (ev) {
@@ -647,11 +693,8 @@ import { Capacitor } from '@capacitor/core';
     if (fn) fn(t, ev);
   });
 
-  document.addEventListener('change', function (ev) {
-    if (ev.target && ev.target.id === 'backup-file') {
-      const file = ev.target.files && ev.target.files[0];
-      importBackup(file);
-    }
+  document.getElementById('backup-file').addEventListener('change', function (ev) {
+    importBackup(ev.target.files && ev.target.files[0]);
   });
 
   // ---------- inputs (typing, color pickers) ----------
@@ -674,7 +717,7 @@ import { Capacitor } from '@capacitor/core';
 
   // ---------- start ----------
   applyTheme();
-  if (state.settings.name && state.settings.pinEnabled) state.pin = { mode: 'unlock', buf: '', first: '', msg: '', error: false, busy: false };
+  if (state.settings.name) state.lock = startLock();
   state.enter = true;
   render();
 })();

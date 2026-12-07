@@ -193,8 +193,8 @@ Good morning
 <div style="width:48px;height:48px;border-radius:50%;background:#FFE3EE;display:flex;align-items:center;justify-content:center">
 <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="#5B4560" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
 </div>
-<h3 style="margin:0;font-family:'Fredoka',sans-serif;font-weight:500;font-size:22px;color:#4D2B40">Passcode lock</h3>
-<p style="margin:0;color:#5B4560">Set a 4-digit passcode. Diary also hides itself when you switch away from it, so nothing shows in your recent apps.</p>
+<h3 style="margin:0;font-family:'Fredoka',sans-serif;font-weight:500;font-size:22px;color:#4D2B40">Password lock</h3>
+<p style="margin:0;color:#5B4560">Set a password of 8 or more characters. Diary locks when you switch away from it.</p>
 </div>
 
 <div style="flex:1 1 320px;min-width:0;background:#FFFFFF;border-radius:24px;padding:28px;display:flex;flex-direction:column;gap:14px;box-shadow:0 8px 24px rgba(122,92,142,0.10)">
@@ -285,12 +285,12 @@ Good morning
 <p style="margin:0">Entries are saved in the app's local storage on your phone. There are no accounts and nothing is shared.</p>
 </div>
 <div style="flex:1 1 320px;min-width:0;background:#FFFFFF;border-radius:24px;padding:28px;display:flex;flex-direction:column;gap:10px;box-shadow:0 8px 24px rgba(122,92,142,0.10)">
-<h3 style="margin:0;font-family:'Fredoka',sans-serif;font-weight:500;font-size:20px;color:#4D2B40">A lock, not encryption</h3>
-<p style="margin:0">The passcode keeps other people out of the app. It does not encrypt your entries, and a forgotten passcode cannot be recovered.</p>
+<h3 style="margin:0;font-family:'Fredoka',sans-serif;font-weight:500;font-size:20px;color:#4D2B40">Encrypted with your password</h3>
+<p style="margin:0">Your entries are encrypted on your phone. A forgotten password cannot be recovered.</p>
 </div>
 <div style="flex:1 1 320px;min-width:0;background:#FFFFFF;border-radius:24px;padding:28px;display:flex;flex-direction:column;gap:10px;box-shadow:0 8px 24px rgba(122,92,142,0.10)">
 <h3 style="margin:0;font-family:'Fredoka',sans-serif;font-weight:500;font-size:20px;color:#4D2B40">Back up when you like</h3>
-<p style="margin:0">Backup and restore is built in. Backup files hold your entries as plain text, so keep them somewhere private. If you uninstall without a backup, your entries are deleted.</p>
+<p style="margin:0">Backup and restore is built in. Entries stay encrypted inside the backup file. If you uninstall without a backup, your entries are deleted.</p>
 </div>
 </div>
 </div>
@@ -358,7 +358,7 @@ Download the APK
 <span style="min-width:0">Are my entries encrypted?</span>
 <svg class="caret" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="#5B4560" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M6 9l6 6 6-6"/></svg>
 </summary>
-<div style="padding:0 24px 22px;font-size:17px;color:#5B4560">No. The 4-digit passcode is a privacy lock that keeps people out of the app and hides it when you switch away. The entries themselves are not encrypted, and a forgotten passcode cannot be recovered. Backup files are not encrypted either, so keep them somewhere private.</div>
+<div style="padding:0 24px 22px;font-size:17px;color:#5B4560">Yes, with AES-256, using a key made from your password. Backups keep them encrypted too. Your name and theme are not encrypted, and a forgotten password cannot be recovered.</div>
 </details>
 <details class="faq" style="background:#FFFFFF;border-radius:22px;box-shadow:0 8px 24px rgba(122,92,142,0.10);overflow:hidden">
 <summary style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px;min-height:48px;box-sizing:border-box;color:#4D2B40;cursor:pointer;list-style:none;font-family:'Fredoka',sans-serif;font-weight:500;font-size:19px;line-height:1.3">

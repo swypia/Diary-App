@@ -58,3 +58,17 @@ const pal = L.customPalette('#FFF5F8', '#FFFFFF', '#FF8FB1');
   assert.notStrictEqual(a, await L.hashPin('1234', L.newSalt()));
   console.log('All logic tests passed');
 })().catch(e => { console.error(e); process.exit(1); });
+
+// encryption
+(async () => {
+  const assert = require('assert');
+  const L = require('../www/js/logic.js');
+  const entries = { '2026-12-07': { mood: 'calm', text: 'secret words' } };
+  const session = await L.newSession('correct horse');
+  const vault = await L.seal(session, entries);
+  assert.ok(L.isVault(vault));
+  assert.ok(!JSON.stringify(vault).includes('secret'));
+  assert.deepStrictEqual((await L.open(vault, 'correct horse')).value, entries);
+  await assert.rejects(L.open(vault, 'wrong horse'));
+  console.log('All encryption tests passed');
+})().catch((e) => { console.error(e); process.exit(1); });
