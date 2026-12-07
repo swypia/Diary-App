@@ -34,7 +34,7 @@ edit(path.join(main, 'java', ...appId.split('.'), 'MainActivity.java'),
 // Set the APK's own version (what Android shows and checks when updating) to match the app.
 const { version } = require('../package.json');
 const [major, minor] = version.split('.').map(Number);
-const buildNumber = major * 100 + minor; // 1.1.0 -> 101 ... keep increasing with each release
+const buildNumber = major * 100 + minor; // 1.2.0 -> 102 ... keep increasing with each release
 edit(path.join('android', 'app', 'build.gradle'),
   (s) => s.replace(/versionCode\s+\d+/, 'versionCode ' + buildNumber)
           .replace(/versionName\s+"[^"]*"/, 'versionName "' + version + '"'),

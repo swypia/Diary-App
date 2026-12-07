@@ -2,7 +2,7 @@ name: Build APK
 
 # Builds an installable APK every time you push to main.
 # Download it from Actions -> latest run -> Artifacts.
-# Push a tag like v1.0.0 to also publish it as a GitHub Release, which is what
+# Push a tag like v1.2.0 to also publish it as a GitHub Release, which is what
 # the "Download" buttons on the website and README point to.
 on:
   push:
@@ -114,7 +114,7 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-      # ---------- publish a GitHub Release (only when a tag like v1.0.0 is pushed) ----------
+      # ---------- publish a GitHub Release (only when a tag like v1.2.0 is pushed) ----------
       - name: Publish release (signed APK)
         if: startsWith(github.ref, 'refs/tags/v') && steps.mode.outputs.release == 'true'
         env:

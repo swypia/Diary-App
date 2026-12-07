@@ -13,8 +13,8 @@ Notes for people who want to build, test or publish the app. If you just want to
 Push a version tag and the workflow attaches the APK to a GitHub Release:
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.2.0
+git push origin v1.2.0
 ```
 
 If the signing secrets below are set, the release holds `Diary-release.apk`. If not, it holds an unsigned-by-you `Diary-debug.apk`.
